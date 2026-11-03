@@ -8,6 +8,7 @@ const path = Astro.url.pathname;
 const links = [
   { href: "/about/ikhsanuddin/", label: "About", prefix: "/about" },
   { href: "/blog/", label: "Blog", prefix: "/blog" },
+  { href: "/claude/", label: "Agents", prefix: "/claude" },
 ];
 
 const isActive = (prefix: string) => path.startsWith(prefix);

@@ -1,0 +1,275 @@
+---
+import Base from "@/layouts/Base.astro";
+import day from "@/data/claude-day.json";
+
+const dateLabel = new Date(`${day.date}T12:00:00+07:00`).toLocaleDateString(
+  "en-GB",
+  { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+);
+const minutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+const names = day.agents.map((a) => a.name);
+const lastTime = day.agents
+  .flatMap((a) => a.lines.map((l) => l.t))
+  .sort()
+  .at(-1);
+const { sessions, commits, prsMerged } = day.totals;
+---
+
+<Base
+  title="A workday with Claude Code - Ikhsanuddin"
+  description={`One real workday of my Claude Code agents, replayed: ${sessions} sessions, ${commits} commits, ${prsMerged} pull requests merged.`}
+>
+  <main
+    id="main"
+    class="min-h-screen bg-light-bg dark:bg-dark-bg text-light-accent dark:text-white px-4 sm:px-6 pb-20"
+  >
+    <div class="max-w-6xl mx-auto">
+      <!-- Sticky so the clock stays in view while new panes scroll in. -->
+      <div class="sticky top-0 z-10 pt-20 pb-4 text-center bg-light-bg dark:bg-dark-bg">
+        <h1 class="text-sm font-medium tracking-widest uppercase">
+          A workday with Claude Code
+        </h1>
+        <p
+          id="clock"
+          class="mt-1 text-6xl sm:text-8xl font-bold tabular-nums tracking-tight"
+          aria-hidden="true"
+        >
+          {lastTime}
+        </p>
+        <p class="mt-1 text-light-accent/70 dark:text-gray-400">
+          <time datetime={day.date}>{dateLabel}</time>
+        </p>
+      </div>
+
+      <script is:inline>
+        document.documentElement.classList.add("js");
+      </script>
+      <ol id="stage" class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          day.agents.map((a) => (
+            <li
+              class="pane scroll-mt-64 p-4 rounded-2xl border border-light-accent/10 dark:border-white/10 bg-light-accent/5 dark:bg-white/5"
+              data-parent={a.parent ? names.indexOf(a.parent) : undefined}
+            >
+              <div class="pane-head flex items-center gap-2 font-semibold">
+                <span class="dot size-2 rounded-full bg-light-secondary dark:bg-dark-accent" />
+                {a.parent && (
+                  <span class="text-light-accent/50 dark:text-gray-500" aria-hidden="true">
+                    ↳
+                  </span>
+                )}
+                {a.name}
+              </div>
+              <ol class="mt-3 space-y-1 font-mono text-[13px] leading-snug">
+                {a.lines.map((l) => (
+                  <li class="line flex gap-3" data-t={minutes(l.t)} data-kind={l.kind}>
+                    <time
+                      class="shrink-0 text-light-accent/50 dark:text-gray-500"
+                      datetime={`${day.date}T${l.t}+07:00`}
+                    >
+                      {l.t}
+                    </time>
+                    <span class="txt">{l.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div id="end" class="mt-16 text-center">
+        <dl class="flex justify-center gap-10 sm:gap-16">
+          {
+            [
+              [sessions, "sessions"],
+              [commits, "commits"],
+              [prsMerged, "PRs merged"],
+            ].map(([n, label]) => (
+              <div class="flex flex-col-reverse">
+                <dt class="text-light-accent/70 dark:text-gray-400">{label}</dt>
+                <dd class="text-4xl sm:text-5xl font-bold tabular-nums">{n}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <button
+          id="replay"
+          type="button"
+          class="mt-10 px-6 py-3 rounded-full font-semibold border border-light-accent/30 dark:border-white/30 hover:bg-light-accent/10 dark:hover:bg-white/10 transition-colors"
+        >
+          Replay
+        </button>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<style is:global>
+  .js #stage .pane {
+    transition:
+      opacity 0.5s,
+      translate 0.5s;
+  }
+  .js #stage .pane:not([data-state]) {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  .js #stage .line:not([data-on]) time {
+    visibility: hidden;
+  }
+  #stage .rest {
+    color: transparent;
+  }
+  #stage .pane[data-state="on"] .dot {
+    animation: pulse 1s ease-in-out infinite;
+  }
+  #stage .pane[data-state="done"] .dot {
+    opacity: 0.35;
+  }
+  #stage .line[data-kind="pr"] .txt,
+  #stage .line[data-kind="merge"] .txt {
+    color: var(--color-light-secondary);
+    font-weight: 600;
+  }
+  .dark #stage .line[data-kind="pr"] .txt,
+  .dark #stage .line[data-kind="merge"] .txt {
+    color: var(--color-dark-accent);
+  }
+  #stage .line[data-kind="done"] .txt {
+    opacity: 0.6;
+  }
+  .js #end:not([data-on]) {
+    opacity: 0;
+    visibility: hidden;
+  }
+  #end {
+    transition: opacity 0.6s;
+  }
+</style>
+
+<script>
+  // shortcut: one pacing for every day; tune MS_PER_MIN if a day runs long.
+  const MS_PER_MIN = 60; // playback ms per real minute
+  const CAP_MIN = 12; // quiet stretches longer than this are skipped
+  const MIN_GAP = 220; // ms between consecutive events
+  const CHAR_MS = 18; // typing speed
+
+  const stage = document.getElementById("stage")!;
+  const clock = document.getElementById("clock")!;
+  const end = document.getElementById("end")!;
+  const panes = [...stage.querySelectorAll<HTMLElement>(":scope > .pane")];
+  const fmt = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
+
+  type Ev = { pane: number; el: HTMLElement; t: number; text: string; typed: Text; rest: Text; p: number; last: boolean };
+  const events: Ev[] = [];
+  panes.forEach((pane, i) => {
+    const lines = [...pane.querySelectorAll<HTMLElement>(".line")];
+    lines.forEach((el, j) => {
+      const txt = el.querySelector(".txt")!;
+      const text = txt.textContent!.trim();
+      // Screen readers get the whole line; the typed copy is visual only.
+      const sr = document.createElement("span");
+      sr.className = "sr-only";
+      sr.textContent = text;
+      const vis = document.createElement("span");
+      vis.setAttribute("aria-hidden", "true");
+      const typed = document.createTextNode("");
+      const restEl = document.createElement("span");
+      restEl.className = "rest";
+      const rest = document.createTextNode(text);
+      restEl.append(rest);
+      vis.append(typed, restEl);
+      txt.replaceChildren(sr, vis);
+      events.push({ pane: i, el, t: Number(el.dataset.t), text, typed, rest, p: 0, last: j === lines.length - 1 });
+    });
+  });
+
+  // Real order, compressed: gaps are capped, and a pane never types two lines at once.
+  events.sort((a, b) => a.t - b.t);
+  const ready = new Map<number, number>();
+  events.forEach((e, i) => {
+    const prev = events[i - 1];
+    const gap = prev ? Math.max(MIN_GAP, Math.min(e.t - prev.t, CAP_MIN) * MS_PER_MIN) : 0;
+    e.p = Math.max(prev ? prev.p + gap : 0, ready.get(e.pane) ?? 0);
+    ready.set(e.pane, e.p + e.text.length * CHAR_MS + MIN_GAP);
+  });
+  const total = Math.max(...events.map((e) => e.p + e.text.length * CHAR_MS));
+
+  const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let elapsed = 0;
+  let last = 0;
+  let follow = true;
+  let raf = 0;
+
+  const render = (now: number) => {
+    let i = events.findLastIndex((e) => e.p <= now);
+    const a = events[i];
+    const b = events[i + 1];
+    const t = a && b ? a.t + ((now - a.p) / (b.p - a.p)) * (b.t - a.t) : (a ?? events[0]).t;
+    clock.textContent = fmt(t);
+
+    for (const e of events) {
+      const n = Math.max(0, Math.min(e.text.length, Math.floor((now - e.p) / CHAR_MS)));
+      const on = now >= e.p;
+      if (on && !e.el.dataset.on) {
+        e.el.dataset.on = "";
+        const pane = panes[e.pane];
+        if (!pane.dataset.state) {
+          pane.dataset.state = "on";
+          const parent = panes[Number(pane.dataset.parent)];
+          if (motion) parent?.animate(
+            [{ boxShadow: "0 0 0 2px currentColor" }, { boxShadow: "0 0 0 2px transparent" }],
+            900,
+          );
+          if (follow) pane.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+      if (e.typed.length !== n) {
+        e.typed.data = e.text.slice(0, n);
+        e.rest.data = e.text.slice(n);
+      }
+      if (e.last && n === e.text.length) panes[e.pane].dataset.state = "done";
+    }
+    if (now >= total) end.dataset.on = "";
+  };
+
+  const tick = (ts: number) => {
+    elapsed += Math.min(ts - last, 250); // a hidden tab resumes, it does not jump
+    last = ts;
+    render(elapsed);
+    if (elapsed < total) raf = requestAnimationFrame(tick);
+  };
+
+  const play = () => {
+    cancelAnimationFrame(raf);
+    panes.forEach((p) => delete p.dataset.state);
+    events.forEach((e) => delete e.el.dataset.on);
+    delete end.dataset.on;
+    elapsed = 0;
+    follow = true;
+    raf = requestAnimationFrame((ts) => {
+      last = ts;
+      tick(ts);
+    });
+  };
+
+  // Any manual scroll hands the page back to the reader.
+  for (const type of ["wheel", "touchmove", "keydown"])
+    addEventListener(type, () => (follow = false), { passive: true });
+
+  document.getElementById("replay")!.addEventListener("click", () => {
+    scrollTo({ top: 0 });
+    play();
+  });
+
+  if (motion) play();
+  else {
+    follow = false;
+    render(total);
+  }
+</script>

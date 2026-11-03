@@ -1,0 +1,463 @@
+{
+  "date": "2026-10-27",
+  "totals": {
+    "sessions": 30,
+    "prsOpened": 2,
+    "prsMerged": 2,
+    "commits": 12
+  },
+  "agents": [
+    {
+      "name": "Design planner",
+      "parent": null,
+      "lines": [
+        {
+          "t": "06:13",
+          "text": "Start a design spec extractor"
+        },
+        {
+          "t": "06:25",
+          "text": "Brief a prototype builder"
+        },
+        {
+          "t": "06:58",
+          "text": "Ask the spec tab for a fidelity review"
+        },
+        {
+          "t": "07:19",
+          "text": "Send the fix round back for a re-gate"
+        },
+        {
+          "t": "07:31",
+          "text": "Close the spec tab, send the last fixes"
+        },
+        {
+          "t": "07:36",
+          "text": "Verify fix round three and its media",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Morning triage",
+      "parent": null,
+      "lines": [
+        {
+          "t": "06:17",
+          "text": "Collect urgent tickets from tracker and chat"
+        },
+        {
+          "t": "06:20",
+          "text": "Start two investigations in new tabs"
+        },
+        {
+          "t": "06:23",
+          "text": "Post a short triage report to my phone"
+        },
+        {
+          "t": "06:32",
+          "text": "Ship the ready tickets, one tab each"
+        },
+        {
+          "t": "09:46",
+          "text": "Allowlist is set, tell the ship tab to merge"
+        },
+        {
+          "t": "17:41",
+          "text": "Hand the third PR to a new ship tab"
+        }
+      ]
+    },
+    {
+      "name": "Move planner",
+      "parent": "Morning triage",
+      "lines": [
+        {
+          "t": "06:20",
+          "text": "Check a bulk move ticket against the code"
+        },
+        {
+          "t": "06:22",
+          "text": "Hand a read-only code trace to a child"
+        },
+        {
+          "t": "06:30",
+          "text": "Read the trace report"
+        },
+        {
+          "t": "06:35",
+          "text": "Write the sign-off plan page"
+        },
+        {
+          "t": "06:36",
+          "text": "Screenshot it, scan for secrets, push"
+        },
+        {
+          "t": "06:39",
+          "text": "Plan host unreachable, flag it to the parent",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Schedule planner",
+      "parent": "Morning triage",
+      "lines": [
+        {
+          "t": "06:20",
+          "text": "Investigate automatic schedule application"
+        },
+        {
+          "t": "06:23",
+          "text": "Start two code tracers, one per service"
+        },
+        {
+          "t": "06:39",
+          "text": "Read both trace reports"
+        },
+        {
+          "t": "06:46",
+          "text": "Chart the results, build the plan page"
+        },
+        {
+          "t": "06:49",
+          "text": "Save the findings to memory. Done",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Code trace",
+      "parent": "Move planner",
+      "lines": [
+        {
+          "t": "06:22",
+          "text": "Trace the bulk move path, read-only"
+        },
+        {
+          "t": "06:27",
+          "text": "Find the server-side flag for the overview"
+        },
+        {
+          "t": "06:29",
+          "text": "Write trace notes, verify line cites",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Prototype",
+      "parent": "Design planner",
+      "lines": [
+        {
+          "t": "06:25",
+          "text": "Build a local prototype with mock data"
+        },
+        {
+          "t": "06:35",
+          "text": "Write tests for the review steps"
+        },
+        {
+          "t": "06:56",
+          "text": "Commit the prototype locally"
+        },
+        {
+          "t": "07:07",
+          "text": "Re-seed, re-record stills and video"
+        },
+        {
+          "t": "07:18",
+          "text": "Commit fix round one"
+        },
+        {
+          "t": "07:35",
+          "text": "Commit fix round three",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Editor ship",
+      "parent": "Morning triage",
+      "lines": [
+        {
+          "t": "06:33",
+          "text": "Merge main, resolve one conflict"
+        },
+        {
+          "t": "06:35",
+          "text": "Start an evidence recorder"
+        },
+        {
+          "t": "06:48",
+          "text": "Open PR, move the ticket to review",
+          "kind": "pr"
+        },
+        {
+          "t": "06:49",
+          "text": "Start an adversarial reviewer"
+        },
+        {
+          "t": "07:50",
+          "text": "Approved. Hold merge for a flag allowlist"
+        },
+        {
+          "t": "09:46",
+          "text": "Merged",
+          "kind": "merge"
+        }
+      ]
+    },
+    {
+      "name": "Editor evidence",
+      "parent": "Editor ship",
+      "lines": [
+        {
+          "t": "06:36",
+          "text": "Find a free dev slot and wait for the lock"
+        },
+        {
+          "t": "06:40",
+          "text": "Stop an idle watcher to free RAM"
+        },
+        {
+          "t": "06:47",
+          "text": "Record the before and after flows"
+        },
+        {
+          "t": "06:49",
+          "text": "Build a labelled mp4 and gif"
+        },
+        {
+          "t": "06:53",
+          "text": "Splice the recording into the PR body"
+        },
+        {
+          "t": "06:55",
+          "text": "Release the slot. Done",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Practice ship",
+      "parent": "Morning triage",
+      "lines": [
+        {
+          "t": "06:38",
+          "text": "Merge main, resolve three spec conflicts"
+        },
+        {
+          "t": "06:43",
+          "text": "Start a gates runner and an evidence recorder"
+        },
+        {
+          "t": "06:44",
+          "text": "Open PR, move the ticket to review",
+          "kind": "pr"
+        },
+        {
+          "t": "06:58",
+          "text": "Add guards and specs from the review, push"
+        },
+        {
+          "t": "08:30",
+          "text": "Ask for approval, arm squash auto-merge"
+        },
+        {
+          "t": "08:43",
+          "text": "Merged",
+          "kind": "merge"
+        }
+      ]
+    },
+    {
+      "name": "Practice review",
+      "parent": "Practice ship",
+      "lines": [
+        {
+          "t": "06:45",
+          "text": "Pull existing comments to skip duplicates"
+        },
+        {
+          "t": "06:52",
+          "text": "Post three inline findings"
+        },
+        {
+          "t": "06:53",
+          "text": "Post the summary and read it back",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Editor review",
+      "parent": "Editor ship",
+      "lines": [
+        {
+          "t": "06:49",
+          "text": "Fetch the diff and existing comments"
+        },
+        {
+          "t": "06:50",
+          "text": "Start a second-model challenge"
+        },
+        {
+          "t": "06:51",
+          "text": "Trace every reader of the editor preference"
+        },
+        {
+          "t": "06:57",
+          "text": "Post one inline finding"
+        },
+        {
+          "t": "06:58",
+          "text": "Second model failed auth, post a solo summary",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Cron triage",
+      "parent": null,
+      "lines": [
+        {
+          "t": "07:30",
+          "text": "Cron run: collect urgent tickets"
+        },
+        {
+          "t": "07:30",
+          "text": "Check the pick is not already taken"
+        },
+        {
+          "t": "07:31",
+          "text": "Start one investigation in a new tab"
+        },
+        {
+          "t": "07:51",
+          "text": "Send the plan's open questions to my phone"
+        },
+        {
+          "t": "08:01",
+          "text": "Retry the plan push. Done",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Find bar plan",
+      "parent": "Cron triage",
+      "lines": [
+        {
+          "t": "07:31",
+          "text": "Check prior art for an in-page find bar"
+        },
+        {
+          "t": "07:32",
+          "text": "Trace the find shortcut and highlight code"
+        },
+        {
+          "t": "07:37",
+          "text": "Check open PRs that touch the same files"
+        },
+        {
+          "t": "07:43",
+          "text": "Write the plan page, check for em dashes"
+        },
+        {
+          "t": "07:46",
+          "text": "Screenshot the plan at phone width"
+        },
+        {
+          "t": "07:48",
+          "text": "Plan ready for sign-off",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "PR reviewer",
+      "parent": null,
+      "lines": [
+        {
+          "t": "11:35",
+          "text": "Review a teammate's PR in a clean worktree"
+        },
+        {
+          "t": "11:37",
+          "text": "Run its specs on a scratch database"
+        },
+        {
+          "t": "11:39",
+          "text": "Write a spec to probe an edge case"
+        },
+        {
+          "t": "11:41",
+          "text": "Build a review page, screenshot it"
+        },
+        {
+          "t": "11:44",
+          "text": "Hold approval: specs pass, scope gaps",
+          "kind": "done"
+        }
+      ]
+    },
+    {
+      "name": "Panel ship",
+      "parent": "Morning triage",
+      "lines": [
+        {
+          "t": "17:42",
+          "text": "Merge main into the open PR"
+        },
+        {
+          "t": "17:44",
+          "text": "Start gates, evidence and review tabs"
+        },
+        {
+          "t": "17:56",
+          "text": "Write failing specs for two findings"
+        },
+        {
+          "t": "18:08",
+          "text": "Fix both, run red then green gates"
+        },
+        {
+          "t": "18:34",
+          "text": "Reply to threads, post the round summary"
+        },
+        {
+          "t": "18:41",
+          "text": "Start review round three"
+        }
+      ]
+    },
+    {
+      "name": "Panel review",
+      "parent": "Panel ship",
+      "lines": [
+        {
+          "t": "17:45",
+          "text": "Review round two, diff since round one"
+        },
+        {
+          "t": "17:46",
+          "text": "Start a second-model challenge"
+        },
+        {
+          "t": "17:51",
+          "text": "Run the merged test suites under a lock"
+        },
+        {
+          "t": "17:52",
+          "text": "Post two inline findings"
+        },
+        {
+          "t": "17:53",
+          "text": "Post the round summary",
+          "kind": "done"
+        }
+      ]
+    }
+  ]
+}
