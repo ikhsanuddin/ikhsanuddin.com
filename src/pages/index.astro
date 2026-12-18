@@ -1154,7 +1154,7 @@ const skillGroups = [
 
   .agents {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
     margin-top: 1rem;
   }
@@ -1378,6 +1378,7 @@ const skillGroups = [
   @media (max-width: 759px) {
     /* Copy and report have to share one phone screen while it is pinned. */
     .review-stage {
+      grid-template-columns: minmax(0, 1fr);
       align-content: start;
       gap: 1.25rem;
       padding-top: 4.75rem;
@@ -1400,7 +1401,7 @@ const skillGroups = [
     .report table {
       font-size: 0.72rem;
     }
-    .report td {
+    .report td:not(:nth-child(2)) {
       white-space: nowrap;
     }
   }
