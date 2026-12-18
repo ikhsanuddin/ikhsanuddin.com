@@ -326,7 +326,7 @@ const skillGroups = [
               </a>
             </div>
           </div>
-          <p class="scroll-cue" aria-hidden="true">Scroll</p>
+          <p class="scroll-cue" aria-hidden="true"><span class="mouse"></span>Scroll</p>
         </section>
 
         <section id="work" class="work" tabindex="-1" aria-labelledby="work-title">
@@ -1042,10 +1042,63 @@ const skillGroups = [
     position: absolute;
     bottom: 2rem;
     left: var(--pad);
-    font: 500 0.7rem/1 var(--mono);
-    letter-spacing: 0.14em;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font: 600 0.95rem/1 var(--mono);
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    opacity: 0.6;
+    opacity: 0.8;
+  }
+  .scroll-cue .mouse {
+    position: relative;
+    width: 1.5rem;
+    height: 2.3rem;
+    border: 2px solid currentColor;
+    border-radius: 999px;
+  }
+  .scroll-cue .mouse::before {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    left: 50%;
+    width: 0.3rem;
+    height: 0.5rem;
+    margin-left: -0.15rem;
+    border-radius: 999px;
+    background: var(--color-light-secondary);
+  }
+  :global(.dark) .scroll-cue .mouse::before {
+    background: var(--color-dark-accent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .scroll-cue {
+      animation: cue-bob 2.4s ease-in-out infinite;
+    }
+    .scroll-cue .mouse::before {
+      animation: cue-wheel 1.6s ease-in-out infinite;
+    }
+  }
+  @keyframes cue-bob {
+    50% {
+      translate: 0 0.3rem;
+    }
+  }
+  @keyframes cue-wheel {
+    0% {
+      translate: 0 0;
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+    75% {
+      translate: 0 0.8rem;
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
   }
 
   /* Work: the copy, the ASCII portrait and the four agents held like a hand
