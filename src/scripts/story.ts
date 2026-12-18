@@ -59,47 +59,75 @@ export function initStory(root: HTMLElement) {
     header?.classList.toggle("dark", night(header?.offsetHeight ?? 64));
   };
   let flood = 1;
+  let workP = 0;
 
-  // Review crew: 3D Clawds in one canvas, loaded once Review is a screen away.
+  // The crew: 3D Clawds in one canvas fixed over the viewport. Clawd first stands big
+  // under the Work fan, then walks into Review. Loaded once either is close.
   const stage = review.querySelector<HTMLElement>(".review-stage")!;
   const slot = review.querySelector<HTMLElement>(".report-slot")!;
   const canvas = review.querySelector<HTMLCanvasElement>(".crew")!;
-  const n = still ? 1 : 5 + Math.floor(Math.random() * 6);
+  const workStage = work.querySelector<HTMLElement>(".work-stage")!;
+  const stand = work.querySelector<HTMLElement>(".stand")!;
+  const n = still ? 2 : 5 + Math.floor(Math.random() * 6);
   let draw: ((poses: Pose[], px: number) => void) | null = null;
   const spots = () => {
     const st = stage.getBoundingClientRect();
     const sl = slot.getBoundingClientRect();
-    const px = wide.matches ? 54 : 40; // stage px per model unit (Clawd's height)
+    const px = wide.matches ? 54 : 40; // px per model unit (Clawd's height) in Review
+    const big = wide.matches ? 3.2 : 2.6; // and how much bigger he stands in Work
     // Clawd stands at the report's bottom-left corner, clear of the note text on a desktop.
     const M = wide.matches
       ? [sl.left - st.left - 0.15 * px, sl.bottom - st.top + 0.55 * px]
       : [sl.left - st.left + 0.3 * px, sl.bottom - st.top + 0.2 * px];
-    return { st, px, M };
+    // Under the fan, as an offset inside Work's stage: while Work is pinned that is the
+    // viewport, and Clawd keeps that spot on screen while Review scrolls in.
+    const a = stand.getBoundingClientRect();
+    const b = workStage.getBoundingClientRect();
+    // (The 30 degree tilt puts his front half a unit below the feet point.)
+    const T = [a.left + a.width / 2 - b.left, a.bottom - a.height * 0.35 - b.top - 0.5 * big * px];
+    return { st, px, big, M, T, b };
   };
+  const rest = { yaw: 0, roll: 0, hop: 0, prop: 0, ticked: false, hi: false };
   const paintStill = () => {
-    const { px, M } = spots();
-    draw?.([{ x: M[0], y: M[1], s: 1, yaw: 0.3, roll: 0, hop: 0, prop: 0, ticked: false, hi: true }], px);
+    const { st, px, big, M, T, b } = spots();
+    const seen = (y: number, h: number) => (y > -h && y < innerHeight + h ? 1 : 0);
+    draw?.(
+      [
+        { ...rest, x: st.left + M[0], y: st.top + M[1], s: seen(st.top + M[1], px), yaw: 0.3, hi: true },
+        { ...rest, x: b.left + T[0], y: b.top + T[1], s: big * seen(b.top + T[1], big * px) },
+      ],
+      px,
+    );
   };
-  new IntersectionObserver(
-    ([e], io) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      import("./review-crew")
-        .then(({ loadCrew }) => loadCrew(canvas, n))
-        .then((d) => {
-          draw = d;
-          if (still) paintStill();
-          else kick();
-        })
-        .catch(() => {}); // no WebGL: the report still stands on its own
-    },
-    { rootMargin: "100% 0px" },
-  ).observe(review);
+  let loading = false;
+  const load = () => {
+    if (loading) return;
+    loading = true;
+    import("./review-crew")
+      .then(({ loadCrew }) => loadCrew(canvas, n))
+      .then((d) => {
+        draw = d;
+        if (still) paintStill();
+        else kick();
+      })
+      .catch(() => {}); // no WebGL: the report still stands on its own
+  };
+  const near = (el: Element, margin: string) =>
+    new IntersectionObserver(([e]) => e.isIntersecting && load(), { rootMargin: margin }).observe(el);
+  near(review, "100% 0px");
 
   if (still) {
-    addEventListener("scroll", updateRail, { passive: true });
-    addEventListener("resize", paintStill);
-    updateRail();
+    near(stand, "50% 0px");
+    let queued = 0;
+    const paint = () => {
+      queued = 0;
+      updateRail();
+      paintStill();
+    };
+    const queue = () => (queued ||= requestAnimationFrame(paint));
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", queue);
+    paint();
     return;
   }
 
@@ -111,10 +139,18 @@ export function initStory(root: HTMLElement) {
   const updateWork = () => {
     const r = work.getBoundingClientRect();
     const p = clamp((innerHeight - r.top) / r.height);
+    workP = p;
+    if (p > 0.45) load();
     const k = (from: number, span: number) => clamp((p - from) / span);
     flood = smooth(k(0.3, 0.12));
     const cards = smooth(k(0.6, 0.06));
-    const vars = { show: smooth(k(0.44, 0.1)), cards, ink: smooth(k(0.63, 0.07)), fan: smooth(k(0.68, 0.14)) };
+    const vars = {
+      show: smooth(k(0.44, 0.1)),
+      cards,
+      ink: smooth(k(0.63, 0.07)),
+      fan: smooth(k(0.68, 0.14)),
+      clawd: smooth(k(0.7, 0.12)),
+    };
     for (const [name, v] of Object.entries(vars)) work.style.setProperty(`--${name}`, v.toFixed(3));
     if (!setFunnel) return;
     const c = sky.getBoundingClientRect();
@@ -138,9 +174,10 @@ export function initStory(root: HTMLElement) {
       scrollTo({ top: scrollY + r.top - innerHeight + 0.84 * r.height, behavior: "instant" });
   });
 
-  // Review: one Clawd drops in, splits into the clones, they scurry around with props,
-  // merge back, the report opens and gets stamped, Clawd waves and runs off. Positions are
-  // a function of scroll (plus a wander while busy), so scrolling up plays it backward.
+  // Clawd pops up big under the Work fan as it opens and waves. Review pins with him still
+  // on screen; he walks in, shrinking to size, splits into the clones, they scurry around
+  // with props, merge back, the report opens and gets stamped, Clawd waves and runs off.
+  // Positions are a function of scroll (plus a wander while busy), so it plays backward too.
   const paths = Array.from({ length: n }, () =>
     Array.from({ length: 4 }, () => [0.06 + Math.random() * 0.88, 0.2 + Math.random() * 0.75]),
   );
@@ -153,7 +190,7 @@ export function initStory(root: HTMLElement) {
     last = now;
     const r = review.getBoundingClientRect();
     const v = clamp(-r.top / (r.height - innerHeight));
-    const { st, px, M } = spots();
+    const { st, px, big, M, T } = spots();
     const W = st.width;
     const H = st.height;
     const S = [W / 2, H * 0.62];
@@ -169,10 +206,21 @@ export function initStory(root: HTMLElement) {
       let ticked = false;
       let hi = false;
       let wave = 0;
-      if (v < 0.08) {
-        x = S[0];
-        y = lerp(-0.4 * px, S[1], backOut(v / 0.08));
+      let screen = false; // already in viewport px, not Review stage px
+      if (r.top > 0) {
+        const k = clamp((workP - 0.7) / 0.12);
+        x = T[0];
+        y = lerp(innerHeight + 1.4 * big * px, T[1], backOut(k));
+        s = i || !k ? 0 : big;
         moves = false;
+        screen = true;
+        hi = workP > 0.84;
+        if (hi) wave = Math.sin(clamp((workP - 0.84) / 0.1) * Math.PI * 2) * 0.16;
+      } else if (v < 0.08) {
+        const b = smooth(v / 0.08);
+        x = lerp(T[0], S[0], b);
+        y = lerp(T[1], S[1], b);
+        if (!i) s = lerp(big, 1, b);
       } else if (v < 0.18) {
         const b = smooth((v - 0.08) / 0.1);
         x = lerp(S[0], path[0][0], b);
@@ -207,6 +255,7 @@ export function initStory(root: HTMLElement) {
         y = lerp(M[1], H + 1.6 * px, k * k);
       }
 
+      if (!screen) [x, y] = [x + st.left, y + st.top];
       // Face the way it walks (down the page is toward the reader), waddle while walking,
       // and turn back to the reader once it stands still.
       if (Number.isNaN(g.x)) [g.x, g.y] = [x, y];
@@ -218,7 +267,7 @@ export function initStory(root: HTMLElement) {
       g.idle = walking ? 0 : g.idle + dt;
       const want = walking ? Math.atan2(dx, dy) : g.idle > 0.25 || hi ? 0 : g.yaw;
       g.yaw = wrap(g.yaw + wrap(want - g.yaw) * Math.min(1, dt * 10));
-      g.step += (moved / px) * 9;
+      g.step += (moved / (px * Math.max(s, 1))) * 9;
       g.gait += ((walking ? 1 : 0) - g.gait) * Math.min(1, dt * 8);
       if (g.gait < 0.01) g.gait = 0;
       return {
@@ -233,7 +282,7 @@ export function initStory(root: HTMLElement) {
         hi,
       };
     });
-    if (reviewOn) draw?.(poses, px);
+    draw?.(poses, px);
   };
 
   let raf = 0;
@@ -243,7 +292,7 @@ export function initStory(root: HTMLElement) {
     updateWork();
     updateRail();
     updateReview(now);
-    if (reviewOn) kick(); // the crew keeps scurrying while it is on screen
+    if (reviewOn || workP > 0.66) kick(); // the crew keeps moving while it is on screen
   };
   const kick = () => {
     if (!raf) raf = requestAnimationFrame(frame);

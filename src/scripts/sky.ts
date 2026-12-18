@@ -10,8 +10,8 @@ const VERT = `#version 300 es
 in vec2 aCorner;
 in vec4 aStar;   // area-uniform radius 0..1, start angle, size px, seed
 in vec3 aColor;  // premultiplied by the star's own brightness
-in vec3 aTarget; // terminal card 0..3 or the face (4), then u, v inside it
-in vec2 aInk;    // the face target on the light page, where the glyphs are
+in vec3 aTarget; // terminal card 0..3 or the face (4), then u, v inside it (dark theme art)
+in vec2 aInk;    // the face target on the light page, in the light theme art
 uniform vec2 uView, uPivot, uRange, uMouse, uThroat;
 uniform vec4 uMask;
 uniform vec4 uCard[5];
@@ -43,7 +43,8 @@ void main() {
     alpha = 1.0 - smoothstep(0.75, 1.0, ks);
   }
   // Built out: the same stars fly from the throat to a dot on a card or the face.
-  // On the dark page face stars light the paper; on the light page they ink the glyphs.
+  // Face stars land where the glyphs of that theme's portrait are: bright dots on
+  // the dark page, ink dots on the light one, so neither reads as a negative.
   if (uBuild > 0.0) {
     bool face = aTarget.x > 3.5;
     vec4 c = uCard[int(aTarget.x)];
@@ -146,29 +147,31 @@ function rng(seed: number) {
   };
 }
 
-// `face` is "cols,cells": the portrait's glyph density on a grid, one base-36 digit a cell.
-function stars(count: number, face = "") {
+// `light` and `dark` are "cols,cells": each portrait's glyph density on a grid, one
+// base-36 digit a cell.
+function stars(count: number, light = "", dark = "") {
   const rand = rng(7);
   const rt = rng(11); // targets draw from their own stream so the sky layout never shifts
   const star = new Float32Array(count * 4);
   const color = new Float32Array(count * 3);
   const target = new Float32Array(count * 3);
   const ink = new Float32Array(count * 2);
-  const [cols, cells = ""] = face.split(",");
-  const d = [...cells].map((ch) => parseInt(ch, 36));
-  const max = Math.max(1, ...d);
-  const cdf = (w: number[]) => {
+  // Weighted picks of a glyph cell, jittered inside it.
+  const sampler = (grid: string) => {
+    const [cols, cells = ""] = grid.split(",");
+    const d = [...cells].map((ch) => parseInt(ch, 36));
+    const max = Math.max(1, ...d);
     let sum = 0;
-    const c = w.map((x) => (sum += x));
-    return c.map((x) => x / sum);
+    const cdf = d.map((x) => (sum += (x / max) ** 2));
+    return () => {
+      const r = rt() * sum;
+      const i = Math.max(0, cdf.findIndex((x) => x >= r));
+      return [((i % +cols) + rt()) / +cols, (Math.floor(i / +cols) + rt()) / (d.length / +cols)];
+    };
   };
-  const paper = cdf(d.map((x) => (1 - x / max) ** 3));
-  const glyph = cdf(d.map((x) => (x / max) ** 2));
-  const pick = (c: number[]) => {
-    const r = rt();
-    const i = Math.max(0, c.findIndex((x) => x >= r));
-    return [((i % +cols) + rt()) / +cols, (Math.floor(i / +cols) + rt()) / (d.length / +cols)];
-  };
+  const onLight = sampler(light);
+  const onDark = sampler(dark);
+  const face = light.length > 3 && dark.length > 3;
   // Each card gets a dotted outline, a title bar and lines of "text" on a character grid.
   const rows = Array.from({ length: 4 }, () => Array.from({ length: 11 }, () => 0.15 + rt() * 0.75));
   for (let i = 0; i < count; i++) {
@@ -186,9 +189,9 @@ function stars(count: number, face = "") {
       base.map((c) => c * Math.min(b, 1)),
       i * 3,
     );
-    if (d.length && rt() < 0.55) {
-      target.set([4, ...pick(paper)], i * 3);
-      ink.set(pick(glyph), i * 2);
+    if (face && rt() < 0.4) {
+      target.set([4, ...onDark()], i * 3);
+      ink.set(onLight(), i * 2);
       continue;
     }
     const card = Math.floor(rt() * 4);
@@ -254,7 +257,7 @@ export function startSky(canvas: HTMLCanvasElement, mask: HTMLElement, still: bo
   gl.bindVertexArray(vao);
 
   const count = innerWidth < 760 ? 1200 : 1600;
-  const { star, color, target, ink } = stars(count, canvas.dataset.face);
+  const { star, color, target, ink } = stars(count, canvas.dataset.face, canvas.dataset.faceDark);
   const attr = (name: string, data: Float32Array, size: number, divisor: number) => {
     const loc = gl.getAttribLocation(prog, name);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
