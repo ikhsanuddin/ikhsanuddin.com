@@ -1,0 +1,70 @@
+/* Clawd on the Experience timeline and down to Contact (src/scripts/clawd-trail.ts).
+   The layer covers the timeline only; Clawd and the prints overflow it below. */
+.clawd-trail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--color-light-secondary, #b93a12);
+}
+.dark .clawd-trail {
+  color: var(--color-dark-accent, #f2613f);
+}
+
+.clawd {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1; /* above the entry text; the prints stay under it */
+}
+.clawd-body {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  translate: -50% -50%;
+  @media (width < 40rem) {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.clawd-dot,
+.clawd-canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.clawd-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.clawd-canvas {
+  width: 100%;
+  height: 100%;
+  scale: 0;
+}
+.is-walking .clawd-dot {
+  scale: 0;
+  transition-duration: 0.15s;
+}
+.is-walking .clawd-canvas {
+  scale: 1;
+}
+
+/* One pair of feet, centered on Clawd's path; scaleX(-1) alternates the leading foot. */
+.clawd-print {
+  position: absolute;
+  top: -5px;
+  left: -7px;
+  width: 14px;
+  height: 10px;
+  color: color-mix(in srgb, currentColor 50%, transparent);
+  background:
+    linear-gradient(currentColor 0 0) 0 0 / 3px 6px no-repeat,
+    linear-gradient(currentColor 0 0) 11px 4px / 3px 6px no-repeat;
+}
+.dark .clawd-print {
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}

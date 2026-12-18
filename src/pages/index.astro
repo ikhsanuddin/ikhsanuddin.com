@@ -1,41 +1,128 @@
 ---
 import Base from "@/layouts/Base.astro";
-import DotGrid from "@/components/DotGrid.astro";
 import Icon from "@/components/icons/Icon.astro";
-import day from "@/data/claude-day.json";
+import { Image, getImage } from "astro:assets";
+import faceMask from "@/assets/face-ascii.png";
+import faceMaskDark from "@/assets/face-ascii-dark.png";
+import sharp from "sharp";
 
-// The /claude replay's time-lapse: quiet stretches over 12 minutes are cut.
-const toMin = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
+// Ikhsan's ASCII portrait, one alpha mask per theme (glyphs opaque, paper clear),
+// filled with the palette through CSS mask-image. Palette PNGs keep the alpha
+// small; webp spends several times more because sharp keeps webp alpha lossless.
+// Four expressions per theme (grin, serious, curious, laugh), cut with one crop
+// box per theme so they line up when the face swaps between them.
+const faceFiles = import.meta.glob<{ default: ImageMetadata }>("/src/assets/face-ascii*.png", {
+  eager: true,
+});
+const faces = await Promise.all(
+  ["", "-serious", "-curious", "-laugh"].map((x) =>
+    Promise.all(
+      ["", "-dark"].map((t) =>
+        getImage({ src: faceFiles[`/src/assets/face-ascii${x}${t}.png`].default, width: 480, format: "png", quality: 5 }),
+      ),
+    ),
+  ),
+);
+// The same masks as 40-column grids of glyph density for sky.ts, which sends
+// the About stars to the face: one base-36 digit a cell.
+const faceGrid = (img: ImageMetadata, file: string) =>
+  sharp(file)
+    .extractChannel("alpha")
+    .resize(40, Math.round((40 * img.height) / img.width), { fit: "fill" })
+    .raw()
+    .toBuffer()
+    .then((b) => `40,${[...b].map((v) => Math.round((v / 255) * 35).toString(36)).join("")}`);
+const [gridLight, gridDark] = await Promise.all([
+  faceGrid(faceMask, "src/assets/face-ascii.png"),
+  faceGrid(faceMaskDark, "src/assets/face-ascii-dark.png"),
+]);
+
+// Block letters with the double-line shadow terminals draw (figlet's ANSI
+// Shadow): a filled pixel is a full block, the empty cells right of and below
+// it get the box-drawing edge that matches their filled neighbours.
+const shadow = (rows: string[]) =>
+  rows
+    .map((row, r) =>
+      [...row.padEnd(Math.max(...rows.map((x) => x.length)), ".")]
+        .map((ch, c) => {
+          if (ch === "#") return "\u2588";
+          const f = (y: number, x: number) => rows[y]?.[x] === "#";
+          const [l, u, ul] = [f(r, c - 1), f(r - 1, c), f(r - 1, c - 1)];
+          if (l) return u ? "\u2554" : ul ? "\u2551" : "\u2557";
+          if (u) return ul ? "\u2550" : "\u255a";
+          return ul ? "\u255d" : " ";
+        })
+        .join(""),
+    )
+    .join("\n");
+const font: Record<string, string[]> = {
+  C: [".######.", "##......", "##......", "##......", ".######."],
+  L: ["##......", "##......", "##......", "##......", "#######."],
+  A: [".#####..", "##...##.", "#######.", "##...##.", "##...##."],
+  U: ["##....##.", "##....##.", "##....##.", "##....##.", ".######.."],
+  D: ["######..", "##...##.", "##...##.", "##...##.", "######.."],
+  E: ["#######.", "##......", "#####...", "##......", "#######."],
+  O: [".######..", "##....##.", "##....##.", "##....##.", ".######.."],
 };
-const dayTimes = [
-  ...new Set(day.agents.flatMap((a) => a.lines.map((l) => toMin(l.t)))),
-].sort((a, b) => a - b);
-const dayPos = new Map<number, number>();
-dayTimes.reduce((x, t, i) => {
-  const next = i ? x + Math.min(t - dayTimes[i - 1], 12) : 0;
-  dayPos.set(t, next);
-  return next;
-}, 0);
-const daySpan = dayPos.get(dayTimes.at(-1)!)!;
-const dayX = (t: string) => (dayPos.get(toMin(t))! / daySpan) * 100;
+const word = (w: string) =>
+  shadow([...[0, 1, 2, 3, 4].map((r) => [...w].map((ch) => font[ch][r]).join("")), ""]);
+const claudeLogo = `${word("CLAUDE")}\n${word("CODE")}`;
+// pi's logo, two characters per pixel so the pixels come out square.
+const piLogo = shadow(
+  ["######..", "######..", "##..##..", "##..##..", "####..##", "####..##", "##....##", "##....##", ""].map(
+    (r) => r.replace(/./g, "$&$&") + ".",
+  ),
+);
+const antiLogo = [".....##.....", "....####....", "...######...", "...##..##...", "..##....##..", "..##....##..", ".##......##.", "##........##"]
+  .map((r) => r.replace(/#/g, "\u2588\u2588").replace(/\./g, "  "))
+  .join("\n");
+// Codex's knot: six interlocked loops, drawn in dots by an SVG mask.
+const knot = ["#d9dee4", "#b4bec9", "#8d9aab", "#6c7b8f", "#7f8da0", "#c3cad3"];
 
-const heroName = "Ikhsanuddin Syamsuri";
+// Ship group shot. Ikhsan drops transparent PNGs into src/assets/ship/; until a
+// file exists its slot renders a labelled placeholder.
+const shipFiles = import.meta.glob<{ default: ImageMetadata }>(
+  "/src/assets/ship/*.png",
+  { eager: true },
+);
+const shipShots = [
+  ["01-beach-couple", "A couple on a beach holiday carrying a suitcase", "Beach trip", 17],
+  ["02-csgo-ct", "A counter-terrorist from CS:GO", "CS:GO", 19],
+  ["03-dota2-juggernaut", "Juggernaut from Dota 2", "Dota 2", 20],
+  ["04-nft-monkey", "The monkey from the Nonkey NFT", "Nonkey", 16],
+  ["05-boon-helmet", "A white contractor helmet with the Boon logo", "Boon", 10],
+] as const;
+const ship = shipShots.map(([file, alt, label, rem]) => ({
+  img: shipFiles[`/src/assets/ship/${file}.png`]?.default,
+  alt,
+  label,
+  rem,
+}));
 
+const railStops = [
+  ["about", "About me"],
+  ["work", "Work"],
+  ["review", "Review"],
+  ["ship", "Ship"],
+];
+
+// Each bullet is [bold lead, rest of the same sentence], so a recruiter
+// scanning the bold text still reads the keyword and the claim.
 const experiences = [
   {
-    period: "February 2026 - Present",
+    period: "February 2026 - December 2026",
     title: "Full-Stack Engineer",
     company: "Boon (getboon.ai), US (Remote)",
     bullets: [
-      "Build AI-assisted features for construction preconstruction, including document analysis and bid generation. Customers report bill-of-materials prep dropping from 2-3 days to about 1.5 hours.",
-      "Built the guided onboarding for new Boon Agent users, including generated use-case tiles, a default-deny integration contract for skill runs, and trial-scoped OAuth.",
-      "Led the Takeoff V2 move of the blueprint canvas from a React component graph to a PixiJS/WebGL renderer, with an rbush spatial index, a tiled rendering pipeline with level of detail, and crisp zoom at V1 parity.",
-      "In the V2 prototype, on a page with 1,366 annotations, cut click-to-select from 591 ms to 1.9 ms, took panning from a 45-second freeze to 55.7 fps, and cut JS heap from 222-244 MB to 116 MB.",
-      "Planned and measured the trial funnel and its metrics, with Amplitude instrumentation and UTM attribution.",
-      "Contributed to 65% of the third-party integrations, including Procore, Egnyte, Outlook, and Google.",
-      "Own product features end to end across interface design, application logic, deployment, and monitoring, in React and Ruby on Rails.",
+      ["Built AI product features", " that read construction documents and help contractors prepare bids, and customers report that bill-of-materials prep dropped from 2-3 days to about 1.5 hours."],
+      ["Led the PixiJS and WebGL rebuild", " of the Takeoff blueprint canvas (Takeoff V2), moving it off a React component graph and adding an rbush spatial index, tiled rendering with level of detail and crisp zoom at V1 parity."],
+      ["Improved canvas performance", " in the V2 prototype on a page with 1,366 annotations, taking click-to-select from 591 ms to 1.9 ms, panning from a 45-second freeze to 55.7 fps and JS heap from 222-244 MB to 116 MB."],
+      ["Owned full-stack features end to end", " in React, TypeScript, Ruby on Rails and Python (Django, FastAPI), from interface design to deployment and monitoring."],
+      ["Set up an AI coding-agent workflow", " that took tickets to merged pull requests, with my sign-off on each plan, my own test of the result, a second AI review for bugs and security, and a teammate's approval before merge."],
+      ["Built the guided onboarding", " for new Boon Agent trial users, with suggested use cases, deny-by-default access to connected tools and OAuth sign-in limited to the trial."],
+      ["Planned and instrumented the trial funnel", " in Amplitude, tracking how trial users move through it and which campaigns bring them in."],
+      ["Contributed to 65% of the third-party integrations", ", including Procore, Egnyte, Outlook and Google."],
+      ["Authored 418 merged pull requests", " across 10 repositories between February and December 2026, 94 of them in November."],
     ],
   },
   {
@@ -44,10 +131,10 @@ const experiences = [
     company:
       "Undercurrent Technologies Pte Ltd (undercurrent.tech), Singapore (Remote)",
     bullets: [
-      "Owned 5 backend services in TypeScript and Go for a decentralized exchange platform.",
-      "Designed and implemented Telegram-based applications integrated with Web3 wallet services, enabling secure user transactions for a Telegram community of 25,000+ members.",
-      "Delivered Phaser.js game features as daily active users grew from 3,000 to 6,000.",
-      "Worked in a fully remote, cross-border team of 3 to 6 people, communicating asynchronously via GitHub and Discord.",
+      ["Owned 5 backend services", " in TypeScript and Go for a decentralized crypto exchange."],
+      ["Designed and built Telegram apps", " connected to Web3 wallets, handling secure transactions for a Telegram community of 25,000+ members."],
+      ["Shipped Phaser.js game features", " while daily active users grew from 3,000 to 6,000."],
+      ["Worked fully remote", " in a cross-border team of 3 to 6 people, writing updates on GitHub and Discord and taking part in architecture decisions and code reviews."],
     ],
   },
   {
@@ -55,11 +142,12 @@ const experiences = [
     title: "Technical Lead",
     company: "TwoSpaces, Kota Tangerang Selatan, Banten, Indonesia",
     bullets: [
-      "Led end-to-end delivery of 6 projects, from planning and architecture to deployment and monitoring: payment gateway, merchant, and property management services, a third-party IoT integration, marketing metrics, and a website rebuild.",
-      "Rebuilt the website from Laravel to Next.js in 3 weeks.",
-      "Moved deployments from manual releases to CI/CD with zero downtime, migrated services from standard VMs to Kubernetes on AWS, and set a weekly release cadence.",
-      "Ran a proof of concept with NEC for KYC verification, face payment, and self check-in.",
-      "Led 2 junior engineers and worked alongside 2 seniors, mentoring through code reviews, pair programming, and technical guidance.",
+      ["Led 6 projects", " from planning to deployment and monitoring, covering payment gateway, merchant and property management services, a third-party IoT integration, marketing metrics and a website rebuild."],
+      ["Moved releases to zero-downtime CI/CD", ", migrated services from VMs to Kubernetes on AWS and set a weekly release schedule."],
+      ["Rebuilt the company website in Next.js", ", moving it off Laravel in 3 weeks with a new responsive interface."],
+      ["Ran a proof of concept with NEC", " for KYC verification, face payment and self check-in."],
+      ["Led and mentored 2 junior engineers", " alongside 2 senior engineers, through code reviews, pair programming and technical guidance."],
+      ["Turned stakeholder requirements", " into technical plans the team could build."],
     ],
   },
   {
@@ -67,9 +155,10 @@ const experiences = [
     title: "Technical Lead",
     company: "Tekno Kreasi Nyata, Tangerang, Indonesia",
     bullets: [
-      "Led a 14-person engineering team (4 frontend, 5 backend, 2 database, 1 DevOps, 2 QA), setting technical direction and enforcing coding standards.",
-      "Analyzed a client's financial reporting system and proposed moving it to Kafka and microservices, scaling it from 5,000 to 100,000 incoming transactions per minute.",
-      "Worked cross-functionally with Customer Support, Finance, the CTO, and the CEO.",
+      ["Led a 14-person engineering team", " (4 frontend, 5 backend, 2 database, 1 DevOps, 2 QA) and set its technical direction and coding standards."],
+      ["Proposed a Kafka and microservices design", " for a client's financial reporting system that raised its capacity from 5,000 to 100,000 incoming transactions per minute."],
+      ["Worked cross-functionally", " with Customer Support, Finance, the CTO and the CEO."],
+      ["Onboarded new engineers", " and stayed hands-on with hard problems across frontend, backend and infrastructure."],
     ],
   },
   {
@@ -77,27 +166,26 @@ const experiences = [
     title: "Lead Frontend Engineer",
     company: "Tekno Kreasi Nyata, Tangerang, Indonesia",
     bullets: [
-      "Led the frontend team as it grew from 1 to 4 engineers, having joined as the company's first employee.",
-      "Owned stack selection for new projects and managed team capacity.",
-      "Maintained a B2B white-label product serving 144 tenants, built as single-tenant software running on multi-tenant Kubernetes infrastructure.",
+      ["Led the frontend team", " as it grew from 1 to 4 engineers, after joining as the company's first employee."],
+      ["Chose the stack for new projects", " and planned team capacity."],
+      ["Maintained a white-label B2B product", " for 144 tenants, run as single-tenant software on shared Kubernetes infrastructure on Google Cloud."],
     ],
   },
   {
     period: "November 2018 - April 2019",
-    title: "Senior Frontend Engineer",
+    title: "Senior Frontend Engineer (project-based)",
     company: "Tekno Kreasi Nyata, Tangerang, Indonesia",
     bullets: [
-      "Led frontend delivery for lightweight, maintainable web applications.",
-      "Developed reusable frontend patterns aligned with business and product requirements.",
-      "Built back-office interfaces in React and greenfield projects in Vue and Nuxt.",
+      ["Built React admin screens", " and started new projects from scratch in Vue and Nuxt."],
+      ["Led frontend delivery", " of lightweight web apps, with reusable patterns that fit business and product needs."],
     ],
   },
   {
     period: "September 2018 - February 2019",
     title: "Senior Frontend Engineer",
-    company: "Coconutlab Ltd, Indonesia",
+    company: "Coconutlab, Indonesia",
     bullets: [
-      "Built and shipped ULO (ulo.life), a production React Native mobile app with 10,000+ downloads.",
+      ["Built and released a React Native app", ", ULO (ulo.life), with 10,000+ downloads."],
     ],
   },
   {
@@ -105,8 +193,8 @@ const experiences = [
     title: "Senior Frontend Engineer",
     company: "Yamisok, Tangerang, Indonesia",
     bullets: [
-      "Rebuilt the company website using Vue.js and Bootstrap 4.",
-      "Mentored 2 frontend engineers.",
+      ["Rebuilt the company website in Vue.js", " and Bootstrap 4."],
+      ["Mentored 2 frontend engineers", " on the team."],
     ],
   },
   {
@@ -114,9 +202,8 @@ const experiences = [
     title: "Junior Software Engineer",
     company: "Yamisok, Tangerang, Indonesia",
     bullets: [
-      "Translated designs into production HTML and CSS using Bootstrap 3.",
-      "Built a gamer portal for online tournaments used by 4,000 players, covering upper and lower bracket systems, feeds, realtime chat, and marketing email.",
-      "Supported the Laravel backend alongside frontend work.",
+      ["Built an online tournament portal", " in Laravel and Bootstrap 3 for 4,000 players, with tournament brackets, activity feeds, live chat and marketing email."],
+      ["Turned designs into production pages", " in HTML, CSS and Bootstrap 3, and supported the Laravel backend."],
     ],
   },
 ];
@@ -186,158 +273,261 @@ const skillGroups = [
     id="main"
     class="min-h-screen bg-light-bg dark:bg-dark-bg text-light-accent dark:text-white"
   >
-    <!-- Hero Section -->
-    <section
-      class="relative min-h-screen flex items-center justify-center px-6 py-24 overflow-hidden"
-    >
-      <div
-        class="absolute inset-0 bg-gradient-to-br from-light-primary/20 via-light-secondary/20 to-light-accent/20 dark:from-dark-primary/20 dark:via-dark-secondary/20 dark:to-dark-accent/20"
-      >
-      </div>
-      <DotGrid class="absolute inset-0" />
-
-      <div class="relative z-10 max-w-4xl mx-auto text-center">
-        <div
-          class="inline-block mb-6 px-4 py-2 bg-light-primary/20 dark:bg-dark-accent/20 border border-light-secondary/30 dark:border-dark-accent/30 rounded-full text-sm font-medium"
-        >
-          AI-assisted B2B products
-        </div>
-        <div
-          class="mb-4 text-sm font-medium tracking-widest text-light-accent dark:text-dark-accent uppercase"
-        >
-          Senior Software Engineer
-        </div>
-        <h1
-          class="text-4xl sm:text-6xl md:text-7xl font-bold mb-8 bg-clip-text text-transparent bg-gradient-to-r from-light-secondary via-light-accent to-light-secondary dark:from-dark-accent dark:via-light-primary dark:to-dark-accent uppercase"
-        >
-          <span class="sr-only">{heroName}</span>
-          <span aria-hidden="true">
-            {[...heroName].map((c, i) => (
-              <span class="type-char" style={`--d: ${300 + i * 80}ms`}>{c}</span>
-            ))}
-          </span>
-        </h1>
-
-        <p class="max-w-2xl mx-auto mb-3 text-lg sm:text-2xl font-semibold leading-snug">
-          AI-assisted product features, shipped end to end.
-        </p>
-        <p class="max-w-2xl mx-auto mb-10 text-sm sm:text-base tracking-wide">
-          React, PixiJS/WebGL, Rails, Go
-        </p>
-
-        <div class="flex flex-wrap justify-center gap-4 mb-10">
-          <a
-            href="/Ikhsanuddin Syamsuri - Senior Software Engineer.pdf"
-            download
-            class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-white bg-gradient-to-r from-light-secondary to-light-accent dark:from-dark-secondary dark:to-dark-accent hover:from-light-accent hover:to-light-secondary dark:hover:from-dark-accent dark:hover:to-dark-secondary transition-colors"
-          >
-            <Icon name="download" /> Download CV
-          </a>
-          <a
-            href="/claude/"
-            class="inline-flex items-center px-6 py-3 rounded-full font-semibold border border-light-accent/30 dark:border-white/30 hover:bg-light-accent/10 dark:hover:bg-white/10 transition-colors"
-          >
-            Watch my agents work
-          </a>
-        </div>
-
-        <div
-          class="flex flex-wrap justify-center gap-x-6 gap-y-3 mb-12 text-sm"
-        >
-          <a
-            href="mailto:mail.ikhsanuddin@gmail.com"
-            class="flex items-center gap-2 hover:text-light-secondary dark:hover:text-dark-accent transition-colors"
-          >
-            <Icon name="mail" /> mail.ikhsanuddin@gmail.com
-          </a>
-          <a
-            href="https://linkedin.com/in/ikhsanuddin"
-            class="flex items-center gap-2 hover:text-light-secondary dark:hover:text-dark-accent transition-colors"
-          >
-            <Icon name="linkedin" /> linkedin.com/in/ikhsanuddin
-          </a>
-          <a
-            href="https://github.com/ikhsanuddin"
-            class="flex items-center gap-2 hover:text-light-secondary dark:hover:text-dark-accent transition-colors"
-          >
-            <Icon name="github" /> github.com/ikhsanuddin
-          </a>
-          <span class="flex items-center gap-2">
-            <Icon name="map-pin" /> Jakarta, Indonesia (UTC+7)
-          </span>
-        </div>
-      </div>
-
-      <div
-        class="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce"
-        aria-hidden="true"
-      >
-        <div
-          class="w-6 h-10 border-2 border-light-accent/30 dark:border-white/30 rounded-full p-1"
-        >
-          <div
-            class="w-1.5 h-2 bg-light-accent/50 dark:bg-white/50 rounded-full mx-auto animate-pulse"
-          >
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Claude Section -->
-    <section id="section-claude" class="py-20 px-6">
-      <div class="max-w-6xl mx-auto">
-        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-12">
-          A workday with Claude Code
-        </h2>
-        <a
-          href="/claude/"
-          class="group block p-6 sm:p-8 rounded-2xl border border-light-accent/10 dark:border-white/10 bg-light-accent/5 dark:bg-white/5 hover:bg-light-accent/10 dark:hover:bg-white/10 transition-colors"
-        >
-          <div class="day-chart space-y-2.5" aria-hidden="true">
+    <!-- Scroll story: About me, Work, Review, Ship. All copy is real HTML in
+         reading order; story.ts adds the sky, the rain and the Review crew. -->
+    <div id="story" class="story">
+      <div class="rail-wrap">
+        <nav class="rail" aria-label="Story sections">
+          <ol>
             {
-              day.agents.map((a) => (
-                <div class="relative h-2">
-                  <span
-                    class="absolute top-1/2 h-px bg-light-accent/20 dark:bg-white/20"
-                    style={`left: ${dayX(a.lines[0].t)}%; width: ${dayX(a.lines.at(-1)!.t) - dayX(a.lines[0].t)}%`}
-                  />
-                  {a.lines.map((l) => (
-                    <span
-                      class={`absolute top-0 size-2 -translate-x-1/2 rounded-full ${
-                        l.kind === "merge" || l.kind === "pr"
-                          ? "bg-light-secondary dark:bg-dark-accent scale-150"
-                          : "bg-light-accent/60 dark:bg-white/60"
-                      }`}
-                      style={`left: ${dayX(l.t)}%`}
-                    />
-                  ))}
-                </div>
+              railStops.map(([id, label], i) => (
+                <li style={`--i: ${i}`}>
+                  <a href={`#${id}`} aria-current={i === 0 ? "true" : undefined}>
+                    <span>{label}</span>
+                  </a>
+                </li>
               ))
             }
-          </div>
-          <div class="mt-10 flex flex-wrap items-end justify-between gap-8">
-            <dl class="flex gap-8 sm:gap-12">
-              {
-                [
-                  [day.totals.sessions, "sessions"],
-                  [day.totals.commits, "commits"],
-                  [day.totals.prsMerged, "PRs merged"],
-                ].map(([n, label]) => (
-                  <div class="flex flex-col-reverse">
-                    <dt class="text-sm text-light-accent/70 dark:text-gray-400">{label}</dt>
-                    <dd class="text-3xl sm:text-4xl font-bold tabular-nums">{n}</dd>
-                  </div>
-                ))
-              }
-            </dl>
-            <span class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-white bg-gradient-to-r from-light-secondary to-light-accent dark:from-dark-secondary dark:to-dark-accent">
-              Watch the replay
-              <span class="transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
-            </span>
-          </div>
-        </a>
+          </ol>
+          <span class="rail-dot" aria-hidden="true"></span>
+        </nav>
       </div>
-    </section>
+
+      <!-- About and Work share one sky: the canvas stays pinned behind both,
+           and in Work its stars rain down onto the portrait and cards. -->
+      <div class="night">
+        <div class="sky-wrap" aria-hidden="true">
+          <canvas class="sky" data-face={gridLight} data-face-dark={gridDark}></canvas>
+        </div>
+
+        <section id="about" class="about" tabindex="-1" aria-labelledby="about-title">
+          <div class="about-body">
+            <p class="eyebrow">Senior Software Engineer</p>
+            <h1 id="about-title">Ikhsanuddin Syamsuri</h1>
+            <p class="lead">
+              <span class="caret" aria-hidden="true">&gt;</span> 60-Minute Task
+              Speedrunner <span aria-hidden="true">|</span> 120 fps Dyno Tuner
+            </p>
+            <p class="meta">
+              10 years building web products <span aria-hidden="true">/</span>
+              Jakarta, UTC+7 <span aria-hidden="true">/</span> Available across
+              US and APAC time zones
+            </p>
+            <div class="actions">
+              <a
+                class="btn"
+                href="/Ikhsanuddin Syamsuri - Senior Software Engineer.pdf"
+                download
+              >
+                <Icon name="download" /> Download CV
+              </a>
+              <a class="text-link" href="mailto:mail.ikhsanuddin@gmail.com">
+                mail.ikhsanuddin@gmail.com
+              </a>
+            </div>
+          </div>
+          <p class="scroll-cue" aria-hidden="true"><span class="mouse"></span>Scroll</p>
+        </section>
+
+        <section id="work" class="work" tabindex="-1" aria-labelledby="work-title">
+          <div class="work-stage">
+            <div class="work-copy">
+              <p class="eyebrow"><span>02</span> Work</p>
+              <h2 id="work-title">Agents do the legwork. I do the meetings.</h2>
+              <p>
+                AI coding agents build and test in parallel, far faster than I
+                could alone. I brief them, review what comes back and decide
+                what ships. The meetings stay with me. I talk with clients and
+                teammates myself, with four hours of overlap with US time.
+              </p>
+              <a class="arrow-link" href="/claude">Watch a real workday</a>
+            </div>
+
+            <div class="scene">
+              <div class="stand" aria-hidden="true"></div>
+              <div
+                class="face"
+                role="img"
+                aria-label="ASCII art portrait of Ikhsanuddin Syamsuri, smiling"
+                data-art={faces.flat().map((i) => i.src).join(" ")}
+              >
+                {faces.map(([l, d]) => <span style={`--l: url("${l.src}"); --d: url("${d.src}")`}></span>)}
+              </div>
+
+              <div class="hand">
+                <article class="term t-claude" tabindex="0" aria-label="Claude Code welcome screen" style="--i: 0">
+                  <p class="t-chrome" aria-hidden="true"><span></span></p>
+                  <div class="t-body">
+                    <p class="cc-welcome"><span aria-hidden="true">✻</span> Welcome to <b>Claude Code</b>!</p>
+                    <pre class="cc-logo" aria-hidden="true">{claudeLogo}</pre>
+                    <p class="cc-status">Login successful. Press <b>Enter</b> to continue</p>
+                  </div>
+                </article>
+                <article class="term t-anti" tabindex="0" aria-label="Antigravity CLI welcome screen" style="--i: 1">
+                  <p class="ag-menu" aria-hidden="true">File Edit View Search Terminal Help</p>
+                  <div class="t-body">
+                    <div class="ag-head">
+                      <pre class="ag-logo" aria-hidden="true">{antiLogo}</pre>
+                      <p>
+                        <b>Antigravity CLI 1.5.1</b><br />Gemini 4 Argon (Medium)<br />~/code/ikhsanuddin.com
+                      </p>
+                    </div>
+                    <p class="ag-prompt">&gt;</p>
+                    <p class="ag-title">Available Agents</p>
+                    <p>{"> "}<span class="ag-dot">●</span>{" "}<span class="ag-name">default</span>{"  Default agent"}</p>
+                    <p>{"  "}<span class="ag-name">orbit</span>{"  Multi-agent code orchestrator that generates, reviews, tests and refines."}</p>
+                    <p class="ag-keys"><b>Keyboard:</b>{" ↑/↓ Navigate  enter Select  esc Go Back"}</p>
+                    <p class="ag-model">Gemini 4 Argon · medium</p>
+                  </div>
+                </article>
+                <article class="term t-codex" tabindex="0" aria-label="OpenAI Codex welcome screen" style="--i: 2">
+                  <div class="t-body">
+                    <p>
+                      <span class="cx-blue">&gt;_</span> <b>OpenAI Codex</b> <span class="mute">(v0.159.2)</span><br /><span class="mute cx-path">~/code/ikhsanuddin.com</span>
+                    </p>
+                    <p class="cx-blue">Forty-two is an answer. What’s the question?</p>
+                    <svg class="cx-knot" viewBox="-58 -58 116 116" aria-hidden="true">
+                      <defs>
+                        <pattern id="cx-dot" width="3" height="3" patternUnits="userSpaceOnUse">
+                          <circle cx="1.5" cy="1.5" r="1.1" fill="#fff"></circle>
+                        </pattern>
+                        <mask id="cx-mask" maskUnits="userSpaceOnUse" x="-58" y="-58" width="116" height="116">
+                          <rect x="-58" y="-58" width="116" height="116" fill="url(#cx-dot)"></rect>
+                        </mask>
+                      </defs>
+                      <g mask="url(#cx-mask)" fill="none">
+                        {
+                          knot.map((color, k) => (
+                            <g transform={`rotate(${k * 60})`}>
+                              <rect x="-26" y="-42" width="56" height="28" rx="14" stroke="#0c0c0c" stroke-width="11" />
+                              <rect x="-26" y="-42" width="56" height="28" rx="14" stroke={color} stroke-width="6" />
+                            </g>
+                          ))
+                        }
+                      </g>
+                    </svg>
+                    <p class="cx-input"><span class="cx-caret">›</span> <span class="cx-cursor">A</span>sk Codex to do anything</p>
+                    <p class="cx-foot">
+                      <span class="cx-model">GPT-6-Sol max</span> · <span class="cx-where">~/code/ikhsanuddin.com</span><br /><b>←</b> for agents · <b>?</b> for shortcuts
+                    </p>
+                  </div>
+                </article>
+                <article class="term t-pi" tabindex="0" aria-label="pi welcome screen" style="--i: 3">
+                  <div class="t-body">
+                    <pre class="pi-logo" aria-hidden="true">{piLogo}</pre>
+                    <p class="pi-line">
+                      There are many agent harnesses,<br />but this one is <b>yours</b>.
+                    </p>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="review" class="review" tabindex="-1" aria-labelledby="review-title">
+        <div class="review-stage">
+          <div class="review-copy">
+            <p class="eyebrow"><span>03</span> Review</p>
+            <h2 id="review-title">Agents do the checking. I sign off.</h2>
+            <p>
+              I send a change out to parallel agents for tests and profiling,
+              then read every result before it ships. This one covers the
+              Takeoff V2 prototype, the blueprint canvas rebuild I led at Boon.
+            </p>
+          </div>
+
+          <div class="report-slot">
+            <article class="report" aria-labelledby="report-title">
+              <p class="report-bar" aria-hidden="true">takeoff-v2-review.html</p>
+              <div class="report-doc">
+                <p class="r-eyebrow">Review / Boon / Takeoff V2</p>
+                <h3 id="report-title">Takeoff V2 canvas, before and after</h3>
+                <p class="r-url">Local preview <span>https://localhost:3000</span></p>
+                <p class="r-summary">
+                  The blueprint canvas moved from a React component graph to a
+                  PixiJS/WebGL renderer, with an rbush spatial index and tiled
+                  rendering with level of detail.
+                </p>
+                <table>
+                  <thead>
+                    <tr><th>Check</th><th>Before</th><th>After</th><th>Result</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Click to select</td><td>591 ms</td><td>1.9 ms</td><td><span class="tag">Pass</span></td></tr>
+                    <tr><td>Panning</td><td>45 s freeze</td><td>55.7 fps</td><td><span class="tag">Pass</span></td></tr>
+                    <tr><td>JS heap</td><td>222-244 MB</td><td>116 MB</td><td><span class="tag">Pass</span></td></tr>
+                  </tbody>
+                </table>
+                <p class="r-note">Measured on the V2 prototype, on a page with 1,366 annotations.</p>
+                <div class="decision">
+                  <p class="d-head">Need your decision</p>
+                  <p class="d-ask">
+                    Roll Takeoff V2 out to every account now, or keep it behind
+                    the flag one more week?
+                  </p>
+                  <p><b>We recommend rolling it out now.</b> All three checks pass on the heaviest page we have.</p>
+                </div>
+              </div>
+              <p class="stamp">Reviewed <small>Roll it out</small></p>
+            </article>
+          </div>
+
+          <canvas class="crew" aria-hidden="true"></canvas>
+        </div>
+      </section>
+
+      <section id="ship" class="ship" tabindex="-1" aria-labelledby="ship-title">
+        <div class="ship-copy">
+          <p class="eyebrow"><span>04</span> Ship</p>
+          <h2 id="ship-title">Ten years of shipping web products.</h2>
+          <p>
+            Fully remote with US and Singapore teams since 2023. I work from
+            Jakarta (UTC+7) with 4 hours of overlap with US working hours.
+          </p>
+          <div class="actions">
+            <a
+              class="btn"
+              href="/Ikhsanuddin Syamsuri - Senior Software Engineer.pdf"
+              download
+            >
+              <Icon name="download" /> Download CV
+            </a>
+            <a class="btn btn-ghost" href="mailto:mail.ikhsanuddin@gmail.com">
+              <Icon name="mail" /> Email me
+            </a>
+            <a class="btn btn-ghost" href="https://linkedin.com/in/ikhsanuddin">
+              <Icon name="linkedin" /> LinkedIn
+            </a>
+          </div>
+          <a class="case-link" href="#section-experience">
+            <span class="eyebrow">Case study</span>
+            <span class="case-title">Takeoff V2 and the rest of the Boon work</span>
+          </a>
+        </div>
+
+        <div class="group">
+          {
+            ship.map(({ img, alt, label, rem }, i) => (
+              <div class="member" style={`--i: ${i}; --h: ${rem}rem`}>
+                {img ? (
+                  <Image src={img} alt={alt} height={rem * 32} />
+                ) : (
+                  <div class="placeholder" role="img" aria-label={alt}>
+                    <svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+                      <circle cx="50" cy="34" r="22" />
+                      <path d="M8 160 C8 96 26 70 50 70 S92 96 92 160" />
+                    </svg>
+                    <span aria-hidden="true">{label}</span>
+                  </div>
+                )}
+              </div>
+            ))
+          }
+        </div>
+      </section>
+    </div>
 
     <!-- Summary Section -->
     <section id="section-summary" class="min-h-screen flex items-center py-20 px-6">
@@ -353,17 +543,17 @@ const skillGroups = [
               <p>
                 I have spent 10 years building web products, and since 2023 I
                 have worked fully remote with teams in Singapore and the US. At
-                Boon I own AI-assisted preconstruction features end to end in
-                React and Ruby on Rails, and I led the Takeoff V2 move to a
-                PixiJS/WebGL canvas.
+                Boon I owned AI features for construction preconstruction end to
+                end in React, Ruby on Rails and Python, and I led Takeoff V2,
+                the rebuild of the blueprint canvas in PixiJS and WebGL.
               </p>
               <p>
                 Before that I owned 5 backend services in TypeScript and Go for
-                a decentralized exchange, and led teams in Indonesia from 2019
-                to 2023. As technical lead at Tekno Kreasi Nyata I led a
-                14-person team and proposed the Kafka and microservices
-                architecture that scaled a client financial reporting system
-                from 5,000 to 100,000 incoming transactions per minute.
+                a decentralized exchange. From 2019 to 2023 I led teams in
+                Indonesia. As technical lead at Tekno Kreasi Nyata I ran a
+                14-person team and proposed the Kafka and microservices design
+                that took a client's financial reporting system from 5,000 to
+                100,000 incoming transactions per minute.
               </p>
             </div>
           </div>
@@ -378,10 +568,10 @@ const skillGroups = [
             <dl class="mt-6 space-y-5">
               <div>
                 <dt class="text-sm text-light-accent dark:text-gray-400">
-                  Currently
+                  Latest role
                 </dt>
                 <dd class="font-medium">
-                  Full-Stack Engineer at Boon (US, remote)
+                  Full-Stack Engineer at Boon (US, remote), 2026
                 </dd>
               </div>
               <div>
@@ -397,7 +587,7 @@ const skillGroups = [
                   Core stack
                 </dt>
                 <dd class="font-medium">
-                  React, TypeScript, Ruby on Rails, PixiJS/WebGL, Node.js, Go
+                  React, TypeScript, Ruby on Rails, PixiJS/WebGL, Python, Node.js, Go
                 </dd>
               </div>
               <div>
@@ -422,7 +612,7 @@ const skillGroups = [
           Experience
         </h2>
 
-        <div class="space-y-16">
+        <div class="relative space-y-16" data-trail>
           {
             experiences.map((exp) => (
               <div class="relative pl-8 border-l-2 border-light-secondary/30 dark:border-dark-secondary/30">
@@ -435,12 +625,12 @@ const skillGroups = [
                   {exp.company}
                 </div>
                 <ul class="max-w-3xl space-y-2 text-light-accent dark:text-gray-300">
-                  {exp.bullets.map((bullet) => (
+                  {exp.bullets.map(([lead, rest]) => (
                     <li class="flex gap-2">
-                      <span class="text-light-secondary dark:text-dark-accent mt-1" aria-hidden="true">
-                        →
+                      <span class="text-light-secondary dark:text-dark-accent" aria-hidden="true">
+                        •
                       </span>
-                      <span>{bullet}</span>
+                      <span><b class="font-bold dark:text-white">{lead}</b>{rest}</span>
                     </li>
                   ))}
                 </ul>
@@ -449,6 +639,14 @@ const skillGroups = [
           }
         </div>
       </div>
+      <script>
+        import { startTrail } from "@/scripts/clawd-trail";
+        const line = document.querySelector<HTMLElement>("[data-trail]");
+        const end = document.getElementById("section-contact"); // Clawd walks down to its bottom
+        // Decoration only: reduced motion keeps the plain line and dot.
+        if (line && end && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          startTrail(line, end);
+      </script>
     </section>
 
     <!-- Skills Section -->
@@ -550,22 +748,1200 @@ const skillGroups = [
       </div>
     </section>
   </main>
+  <noscript>
+    <style is:inline>
+      .face span {
+        mask-image: var(--m), linear-gradient(#000 50%, #0000 0);
+      }
+    </style>
+  </noscript>
 </Base>
 
 <style>
-  /* The day draws itself left to right as the chart scrolls into view. */
+  /* ------------------------------------------------------- scroll story */
+  .story {
+    --cream: #f4e7e1;
+    --orange: #ff9b45;
+    --rust: #b93a12;
+    --brown: #521c0d;
+    --ember: #f2613f;
+    --maroon: #481e14;
+    --space: #090504;
+    --ink: var(--brown);
+    --hot: var(--rust);
+    --line: rgb(82 28 13 / 0.2);
+    --pad: 6vw;
+    --pad-r: 6vw;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono",
+      monospace;
+    position: relative;
+    color: var(--ink);
+  }
+  :global(.dark) .story {
+    --ink: var(--cream);
+    --hot: var(--ember);
+    --line: rgb(244 231 225 / 0.18);
+  }
+  .story section:focus {
+    outline: none;
+  }
+  @media (min-width: 760px) {
+    /* Keep copy clear of the rail on the right. */
+    .story {
+      --pad-r: max(6vw, 9.5rem);
+    }
+  }
+
+  /* Side rail: a straight line, four stops, a dot that travels with scroll. */
+  .rail-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 100vh;
+    margin-bottom: -100vh;
+    pointer-events: none;
+  }
+  .rail {
+    --rail-h: min(16rem, 40vh);
+    position: absolute;
+    top: 50%;
+    right: 2.5vw;
+    height: var(--rail-h);
+    translate: 0 -50%;
+    color: var(--ink);
+    pointer-events: auto;
+    transition: color 0.4s;
+  }
+  .rail.on-sky {
+    color: var(--cream);
+  }
+  .rail ol {
+    position: relative;
+    height: 100%;
+  }
+  .rail ol::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 5px;
+    width: 1px;
+    background: currentColor;
+    opacity: 0.4;
+  }
+  .rail li {
+    position: absolute;
+    right: 0;
+    top: calc(var(--i) * 100% / 3);
+    translate: 0 -50%;
+  }
+  .rail a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0 0.4rem 0.5rem;
+    font: 500 0.68rem/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.6;
+    transition: opacity 0.3s;
+  }
+  .rail a::after {
+    content: "";
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .rail a[aria-current="true"],
+  .rail a:hover,
+  .rail a:focus-visible {
+    opacity: 1;
+  }
+  .rail a[aria-current="true"] {
+    font-weight: 700;
+  }
+  .rail-dot {
+    position: absolute;
+    top: 0;
+    right: 1px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--orange);
+    box-shadow: 0 0 0 5px rgb(255 155 69 / 0.3);
+    translate: 0 calc(var(--rail, 0) * var(--rail-h) - 50%);
+    pointer-events: none;
+  }
+  @media (max-width: 759px) {
+    .rail {
+      right: 4px;
+    }
+    .rail a {
+      padding: 7px 0 7px 7px;
+    }
+    .rail a span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* Shared type */
+  .eyebrow {
+    margin-bottom: 1.25rem;
+    font: 500 0.75rem/1.2 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .eyebrow span {
+    margin-right: 0.5em;
+    color: var(--hot);
+  }
+  h1 {
+    margin-bottom: 1.75rem;
+    font-size: clamp(3rem, 8vw, 6.75rem);
+    font-weight: 700;
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+  }
+  h2 {
+    margin-bottom: 1.25rem;
+    font-size: clamp(2rem, 4vw, 3.4rem);
+    font-weight: 700;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .work-copy p:not(.eyebrow),
+  .review-copy p:not(.eyebrow),
+  .ship-copy > p:not(.eyebrow) {
+    max-width: 34rem;
+    font-size: 1.075rem;
+    line-height: 1.6;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin-top: 2rem;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--cream);
+    background: var(--hot);
+    transition: translate 0.2s;
+  }
+  :global(.dark) .btn {
+    color: #0c0c0c;
+  }
+  .btn-ghost,
+  :global(.dark) .btn-ghost {
+    color: inherit;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  @media (hover: hover) {
+    .btn:hover {
+      translate: 0 -2px;
+    }
+  }
+  .text-link,
+  .arrow-link {
+    font-size: 0.95rem;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .arrow-link {
+    display: inline-block;
+    margin-top: 1rem;
+    font-weight: 600;
+    color: var(--hot);
+  }
+
+  /* About me and Work share a sticky night sky. About stays dark in both
+     themes; in Work it fades to the page colour as the stars rain down. */
+  .night {
+    position: relative;
+    isolation: isolate;
+    overflow: clip; /* the sticky sky would otherwise hang a screen past Work */
+  }
+  .sky-wrap {
+    position: sticky;
+    top: 0;
+    z-index: -1;
+    height: 100lvh;
+    margin-bottom: -100lvh;
+    /* --wash (story.ts) brings the page colour down from the top under the rain. */
+    background:
+      linear-gradient(
+        var(--wash-bg) calc(var(--wash, 0) * 130% - 30%),
+        transparent calc(var(--wash, 0) * 130%)
+      ),
+      radial-gradient(120% 90% at 50% -20%, #1e100a 0%, #0f0806 45%, var(--space) 100%);
+    --wash-bg: var(--color-light-bg);
+  }
+  :global(.dark) .sky-wrap {
+    --wash-bg: var(--color-dark-bg);
+  }
+  .sky {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.2s;
+  }
+  .sky-on .sky {
+    opacity: 1;
+  }
+  .about {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+    padding: 7rem var(--pad-r) 6rem var(--pad);
+    color: var(--cream);
+  }
+  .about :focus-visible {
+    outline-color: var(--orange);
+  }
+  .about-body {
+    max-width: 42rem;
+  }
+  .lead {
+    max-width: 38rem;
+    font-size: clamp(1.125rem, 1.6vw, 1.45rem);
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .caret {
+    font-family: var(--mono);
+    color: var(--orange);
+  }
+  .meta {
+    margin-top: 1.25rem;
+    font: 0.8rem/1.5 var(--mono);
+    opacity: 0.75;
+  }
+  .about .btn {
+    color: #2a0f07;
+    background: var(--orange);
+  }
+  .scroll-cue {
+    position: absolute;
+    bottom: 2rem;
+    left: var(--pad);
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font: 600 0.95rem/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+  .scroll-cue .mouse {
+    position: relative;
+    width: 1.5rem;
+    height: 2.3rem;
+    border: 2px solid currentColor;
+    border-radius: 999px;
+  }
+  .scroll-cue .mouse::before {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    left: 50%;
+    width: 0.3rem;
+    height: 0.5rem;
+    margin-left: -0.15rem;
+    border-radius: 999px;
+    background: var(--color-light-secondary);
+  }
+  :global(.dark) .scroll-cue .mouse::before {
+    background: var(--color-dark-accent);
+  }
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .day-chart {
-        animation: day-reveal linear both;
+    .scroll-cue {
+      animation: cue-bob 2.4s ease-in-out infinite;
+    }
+    .scroll-cue .mouse::before {
+      animation: cue-wheel 1.6s ease-in-out infinite;
+    }
+  }
+  @keyframes cue-bob {
+    50% {
+      translate: 0 0.3rem;
+    }
+  }
+  @keyframes cue-wheel {
+    0% {
+      translate: 0 0;
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+    75% {
+      translate: 0 0.8rem;
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* Work: the copy, the ASCII portrait and the four agents held like a hand
+     of cards. Without the live sky it sits on the page colour. The --show,
+     --cards, --ink and --fan defaults are the finished scene. */
+  .work {
+    background: var(--color-light-bg);
+  }
+  :global(.dark) .work {
+    background: var(--color-dark-bg);
+  }
+  .sky-on.is-live .work {
+    background: none;
+  }
+  .work-stage {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1.25rem 4vw;
+    height: 100svh;
+    min-height: 36rem;
+    padding: 4.75rem var(--pad-r) 1rem var(--pad);
+    overflow: clip;
+  }
+  .work-copy {
+    align-self: center;
+    opacity: var(--show, 1);
+    translate: 0 calc((1 - var(--show, 1)) * 1.5rem);
+  }
+  /* Everything is sized from the portrait's height (--fh): Clawd stands
+     beside it and is the bigger of the two, the fan overlaps its foot. On a
+     phone they stack: Clawd, then the portrait with the fan. */
+  .scene {
+    --fh: min(44cqh, 60cqw);
+    --face-x: 50%;
+    --face-y: calc(50% - 0.27 * var(--fh));
+    position: relative;
+    container-type: size;
+  }
+  .face {
+    position: absolute;
+    top: var(--face-y);
+    left: var(--face-x);
+    height: var(--fh);
+    aspect-ratio: 1390 / 1790;
+    translate: -50% 0;
+  }
+  :global(.dark) .face {
+    aspect-ratio: 1200 / 1743;
+  }
+  /* Each theme has its own art: dark glyphs on a light panel, light glyphs on
+     a near-black one. */
+  .face::before,
+  .face span {
+    position: absolute;
+    inset: 0;
+  }
+  .face::before {
+    content: "";
+    border-radius: 4px;
+    background: var(--cream);
+    box-shadow: 0 0 0 1px var(--line);
+    opacity: var(--cards, 1);
+  }
+  /* One layer per expression: its art, cut by a band that is clear below the
+     face (hidden) or over it (shown). Only the grin shows while the face is still. */
+  .face span {
+    --m: var(--l);
+    background: var(--brown);
+    mask-repeat: no-repeat, repeat-y;
+    mask-position: center, 0 100%;
+    mask-size: contain, 100% 200%;
+    mask-mode: alpha;
+    mask-composite: intersect;
+    opacity: var(--ink, 1);
+  }
+  .face span:first-child {
+    mask-position: center, 0 0;
+  }
+  :global(.dark) .face::before {
+    background: #140d0a;
+  }
+  :global(.dark) .face span {
+    --m: var(--d);
+    background: var(--cream);
+  }
+  .face-on .face span {
+    mask-image: var(--m), linear-gradient(#000 50%, #0000 0);
+  }
+  /* Once the rain has built it (story.ts adds .live), the face loops grin, serious,
+     curious, grin, laugh. Each swap moves the bands down one face height in steps,
+     so the next expression prints over the last line by line, like a terminal. */
+  @media (prefers-reduced-motion: no-preference) {
+    .live span {
+      animation: expr 10s infinite both;
+    }
+    .live span:first-child {
+      animation-name: grin;
+    }
+    .live span:nth-child(2) {
+      animation-delay: 1.7s;
+    }
+    .live span:nth-child(3) {
+      animation-delay: 3.7s;
+    }
+    .live span:nth-child(4) {
+      animation-delay: 7.7s;
+    }
+  }
+  @keyframes grin {
+    0%,
+    17% {
+      mask-position: center, 0 0;
+      animation-timing-function: steps(8, jump-none);
+    }
+    20%,
+    57% {
+      mask-position: center, 0 -100%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    60%,
+    77% {
+      mask-position: center, 0 -200%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    80%,
+    97% {
+      mask-position: center, 0 -300%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    100% {
+      mask-position: center, 0 -400%;
+    }
+  }
+  /* The others show once a loop, from their delay: in, hold, out. */
+  @keyframes expr {
+    0% {
+      mask-position: center, 0 100%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    3%,
+    20% {
+      mask-position: center, 0 0;
+      animation-timing-function: steps(8, jump-none);
+    }
+    23%,
+    100% {
+      mask-position: center, 0 -100%;
+    }
+  }
+  /* Warm light where Clawd stands. story.ts sizes Clawd from its width. */
+  .stand {
+    position: absolute;
+    top: calc(50% - 0.65 * var(--fh));
+    left: 50%;
+    width: calc(1.86 * var(--fh));
+    height: calc(0.7 * var(--fh));
+    translate: -50% 0;
+    background: radial-gradient(closest-side, rgb(255 155 69 / 0.5), rgb(255 155 69 / 0));
+    opacity: var(--clawd, 1);
+    pointer-events: none;
+  }
+
+  /* The cards' bottom edge, under the portrait's foot. */
+  .hand {
+    --spread: 12deg;
+    position: absolute;
+    top: calc(var(--face-y) + 1.27 * var(--fh));
+    left: var(--face-x);
+    font-size: calc(var(--fh) / 56);
+    opacity: var(--cards, 1);
+  }
+  /* Stacked while the stars build them, then fanned around a pivot below. */
+  .term {
+    position: absolute;
+    bottom: 0;
+    left: -17em;
+    z-index: var(--i);
+    display: flex;
+    flex-direction: column;
+    width: 34em;
+    height: 24em;
+    border-radius: 0.8em;
+    font-family: var(--mono);
+    line-height: 1.45;
+    color: #e4e4e4;
+    background: #1e1e1e;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.1),
+      0 1.5em 3em rgb(0 0 0 / 0.35);
+    transform-origin: 50% 280%;
+    translate: calc((var(--i) - 1.5) * 1.5em * (1 - var(--fan, 1)))
+      calc((var(--i) - 1.5) * -0.8em * (1 - var(--fan, 1)));
+    rotate: calc((var(--i) - 1.5) * var(--spread) * var(--fan, 1));
+    transform: translateY(0);
+    transition: transform 0.25s;
+  }
+  .term:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 3px;
+  }
+  .term:focus-visible,
+  .term:hover {
+    z-index: 9;
+    transform: translateY(-4em);
+  }
+  /* Keeps the lifted card hovered when the pointer sat near its bottom edge. */
+  .term:hover::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 4em;
+  }
+  @media (hover: none) {
+    .term:hover {
+      z-index: var(--i);
+      transform: none;
+    }
+  }
+  .t-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 1.1em 1.3em;
+  }
+  .term p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .term pre {
+    font-family: var(--mono);
+  }
+  .term b {
+    font-weight: 700;
+  }
+
+  .t-chrome {
+    display: flex;
+    align-items: center;
+    height: 2.4em;
+    padding: 0 1em;
+    border-radius: 0.8em 0.8em 0 0;
+    background: #323234;
+  }
+  .t-chrome span {
+    width: 0.9em;
+    height: 0.9em;
+    border-radius: 50%;
+    background: #ff5f57;
+    box-shadow:
+      1.4em 0 #febc2e,
+      2.8em 0 #28c840;
+  }
+  .cc-welcome {
+    width: fit-content;
+    padding: 0.45em 1em;
+    border: 1px solid #d77757;
+    border-radius: 0.4em;
+  }
+  .cc-welcome span,
+  .cc-logo {
+    color: #d77757;
+  }
+  .cc-logo {
+    margin: 1.1em 0 0.9em;
+    font-size: 0.7em;
+    line-height: 1.2;
+  }
+  .cc-status {
+    color: #8ea4c7;
+  }
+  .cc-status b {
+    color: #a9c1e8;
+  }
+
+  .t-pi {
+    background: #1d1d20;
+  }
+  .t-pi .t-body {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.6em;
+    text-align: center;
+  }
+  .pi-logo,
+  .ag-logo {
+    color: transparent;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  .pi-logo {
+    font-size: 0.95em;
+    line-height: 1.17;
+    background-image: linear-gradient(135deg, #8e6ff0, #b8a3ff 45%, #8a6ae8);
+  }
+  .pi-line {
+    color: #a58cf5;
+  }
+  .pi-line b {
+    color: #6ee7b7;
+  }
+
+  .t-codex {
+    background: #0c0c0c;
+    color: #ececec;
+  }
+  .t-codex .t-body {
+    display: flex;
+    flex-direction: column;
+    padding: 1.1em 0 0.7em;
+  }
+  .t-codex .t-body > p {
+    padding-inline: 1.3em;
+  }
+  .t-codex .t-body > p + p {
+    margin-top: 1em;
+  }
+  .mute {
+    color: #8a8a8a;
+  }
+  .cx-path {
+    padding-left: 3ch;
+  }
+  .cx-blue {
+    color: #79aef7;
+  }
+  .cx-knot {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    margin: 0.6em 0;
+  }
+  .t-codex .cx-input {
+    margin-top: 0;
+    padding-block: 0.7em;
+    color: #8d8d8d;
+    background: #262626;
+  }
+  .cx-caret {
+    color: #f0b252;
+  }
+  .cx-cursor {
+    color: #262626;
+    background: #d6d6d6;
+  }
+  .t-codex .cx-foot {
+    margin-top: 0.6em;
+    color: #b9b9b9;
+  }
+  .cx-model {
+    color: #f1e7b0;
+  }
+  .cx-where {
+    color: #bfe3b4;
+  }
+  .cx-foot b {
+    color: #fff;
+  }
+
+  .t-anti {
+    color: #c9c9c9;
+    background: #000;
+  }
+  .ag-menu {
+    padding: 0.3em 0.9em;
+    border-radius: 0.8em 0.8em 0 0;
+    font-family: system-ui, sans-serif;
+    font-size: 0.9em;
+    word-spacing: 0.7em;
+    color: #222;
+    background: #ececec;
+  }
+  .t-anti .t-body {
+    padding: 0.9em 0.5em 0.6em;
+  }
+  .t-anti .t-body > p {
+    white-space: pre;
+  }
+  .ag-head {
+    display: flex;
+    align-items: center;
+    gap: 1.6em;
+    padding: 0 1em 0.9em;
+    color: #a8c7fa;
+  }
+  .ag-head b {
+    color: #8ab4f8;
+  }
+  .ag-logo {
+    font-size: 0.42em;
+    line-height: 1.17;
+    background-image: linear-gradient(transparent 45%, #4c8df6),
+      linear-gradient(90deg, #34a853, #fbbc04 42%, #ea4335 58%, #a142f4);
+  }
+  .t-anti .ag-prompt {
+    margin: 0 -0.5em 0.8em;
+    padding: 0.2em 0.5em;
+    border-block: 1px solid #555;
+    color: #8ab4f8;
+  }
+  .ag-title,
+  .ag-keys b {
+    font-weight: 700;
+    color: #f0f0f0;
+  }
+  .ag-dot {
+    color: #34a853;
+  }
+  .ag-name,
+  .ag-keys,
+  .ag-model {
+    color: #a8c7fa;
+  }
+  .ag-keys {
+    margin-top: 0.8em;
+  }
+  .t-anti .ag-model {
+    margin-top: 0.4em;
+    text-align: right;
+  }
+
+  @media (max-width: 1023px) {
+    .work-copy h2 {
+      margin-bottom: 0.75rem;
+      font-size: 1.75rem;
+    }
+    .work-copy p:not(.eyebrow) {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .work-copy .eyebrow {
+      margin-bottom: 0.75rem;
+    }
+    .work-copy .arrow-link {
+      margin-top: 0.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .work-stage {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      padding: 5.5rem var(--pad-r) 1.5rem var(--pad);
+    }
+  }
+  @media (min-width: 760px) {
+    .scene {
+      --fh: min(37cqh, 36cqw);
+      --face-x: 71%;
+      --face-y: calc(50% - 0.7 * var(--fh));
+    }
+    .stand {
+      top: calc(50% + 0.11 * var(--fh));
+      left: 28%;
+    }
+  }
+
+  /* Review: the crew of Clawds and the report. */
+  .review-stage {
+    position: relative;
+    display: grid;
+    gap: 2rem 4vw;
+    align-content: center;
+    min-height: 100svh;
+    padding: 6rem var(--pad-r) 4rem var(--pad);
+    overflow: clip;
+  }
+  .review-copy {
+    position: relative;
+    z-index: 3;
+  }
+  .report-slot {
+    position: relative;
+    z-index: 1;
+  }
+  /* The 3D crew (review-crew.ts) draws over the viewport: Clawd first stands
+     beside the Work portrait, then walks into Review and over the report. */
+  .crew {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  @media (max-width: 759px) {
+    /* Copy and report have to share one phone screen while it is pinned. */
+    .review-stage {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 1.25rem;
+      padding-top: 4.75rem;
+      padding-bottom: 2rem;
+    }
+    .review-copy h2 {
+      font-size: 1.75rem;
+    }
+    .review-copy p:not(.eyebrow) {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .report-doc {
+      margin: 0.6rem;
+      padding: 0.9rem 1rem 0.8rem;
+    }
+    /* The review copy already names the work; the phone screen needs the room. */
+    .r-summary,
+    .r-note {
+      display: none;
+    }
+
+    .r-summary {
+      font-size: 0.8rem;
+    }
+    .report table {
+      font-size: 0.72rem;
+    }
+    .report td:not(:nth-child(2)) {
+      white-space: nowrap;
+    }
+  }
+  @media (min-width: 760px) {
+    .review-stage {
+      grid-template-columns: minmax(0, 24rem) minmax(0, 42rem);
+      align-items: center;
+    }
+  }
+
+  .report {
+    /* A plan page (condensed title, ruled table), in warm neutrals. */
+    --paper: #ece5e1;
+    --sheet: #fdfbfa;
+    --r-ink: #21140f;
+    --muted: #6d5a51;
+    --rule: #dccfc8;
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    color: var(--r-ink);
+    background: var(--paper);
+    box-shadow:
+      0 0 0 1px rgb(82 28 13 / 0.25),
+      0 24px 60px rgb(0 0 0 / 0.3);
+    font-family: system-ui, sans-serif;
+    transform-origin: 0 100%;
+    opacity: min(1, calc(var(--rt, 1) * 3));
+    scale: calc(0.05 + 0.95 * var(--rt, 1));
+  }
+  .report-bar {
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid var(--rule);
+    font: 500 0.72rem/1 var(--mono);
+    color: var(--muted);
+    background: #e3d9d3;
+  }
+  .report-bar::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin-right: 38px;
+    border-radius: 50%;
+    background: #c9b9b0;
+    box-shadow:
+      14px 0 #c9b9b0,
+      28px 0 #c9b9b0;
+  }
+  .report-doc {
+    margin: 0.8rem;
+    padding: 1.1rem 1.3rem 1rem;
+    border: 2px solid var(--r-ink);
+    background: var(--sheet);
+  }
+  .r-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .report h3 {
+    margin: 0.35rem 0 0.6rem;
+    font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed",
+      "Arial Narrow", sans-serif;
+    font-size: clamp(1.25rem, 2vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .r-summary {
+    max-width: 36rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: #3b2a23;
+  }
+  .report table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .report th {
+    padding: 0.4rem 0.5rem 0.4rem 0;
+    border-bottom: 2px solid var(--r-ink);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .report td {
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .report td:nth-child(2) {
+    color: var(--muted);
+  }
+  .report td:nth-child(3) {
+    font-weight: 700;
+  }
+  .tag {
+    padding: 0.15rem 0.45rem;
+    border-radius: 3px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #2c6a2e;
+    background: #deedd6;
+  }
+  .r-note {
+    margin-top: 0.75rem;
+    font: 0.72rem/1.4 var(--mono);
+    color: var(--muted);
+  }
+  .stamp {
+    position: absolute;
+    right: 1.4rem;
+    bottom: 0.7rem;
+    padding: 0.35rem 0.8rem;
+    border: 3px solid currentColor;
+    border-radius: 6px;
+    color: var(--ember);
+    font: 800 clamp(1rem, 1.7vw, 1.4rem)/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    mix-blend-mode: multiply;
+    rotate: -9deg;
+    opacity: var(--st, 1);
+    scale: calc(1 + 2.2 * (1 - var(--st, 1)));
+  }
+  .stamp small {
+    display: block;
+    margin-top: 0.3em;
+    font-size: 0.55em;
+    letter-spacing: 0.1em;
+  }
+  .r-url {
+    margin: -0.2rem 0 0.6rem;
+    font: 0.72rem/1.4 var(--mono);
+    color: var(--muted);
+  }
+  .r-url span {
+    margin-left: 0.4em;
+    color: var(--r-ink);
+  }
+  .decision {
+    margin-top: 0.8rem;
+    padding: 0.6rem 0.8rem;
+    border-left: 3px solid var(--rust);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    background: #f6ece6;
+  }
+  .d-head {
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--rust);
+  }
+  .d-ask {
+    margin: 0.2rem 0 0.3rem;
+    font-weight: 600;
+  }
+  @media (max-width: 759px) {
+    .report td {
+      padding-block: 0.35rem;
+    }
+    .decision {
+      margin-top: 0.6rem;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.74rem;
+      line-height: 1.4;
+    }
+  }
+
+  /* Ship: copy, calls to action and the group shot. */
+  .ship {
+    display: grid;
+    gap: 3.5rem 4vw;
+    align-items: center;
+    padding: 7rem var(--pad-r) 7rem var(--pad);
+  }
+  .case-link {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 0.25rem 1rem;
+    max-width: 34rem;
+    margin-top: 2.5rem;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition: border-color 0.2s;
+  }
+  .case-link:hover {
+    border-color: var(--hot);
+  }
+  .case-link .eyebrow {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--hot);
+  }
+  .case-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .group {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-inline: 1.5rem;
+  }
+  .member {
+    position: relative;
+    z-index: var(--i);
+    margin-inline: -1.4rem;
+  }
+  .member:nth-child(3) {
+    z-index: 6;
+  }
+  .member :global(img) {
+    display: block;
+    width: auto;
+    height: var(--h);
+    max-width: none;
+  }
+  .placeholder {
+    display: grid;
+    place-items: end center;
+    width: calc(var(--h) * 0.5);
+    height: var(--h);
+  }
+  .placeholder svg {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    fill: color-mix(in srgb, var(--hot) 8%, transparent);
+    stroke: var(--hot);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+    vector-effect: non-scaling-stroke;
+  }
+  .placeholder span {
+    grid-area: 1 / 1;
+    margin-bottom: 1rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 3px;
+    font: 600 0.62rem/1 var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--hot);
+    background: var(--color-light-bg);
+  }
+  :global(.dark) .placeholder span {
+    background: var(--color-dark-bg);
+  }
+  @media (min-width: 960px) {
+    .ship {
+      grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 759px) {
+    .story {
+      --pad: 1.25rem;
+      --pad-r: 1.75rem;
+    }
+    .member {
+      margin-inline: -1rem;
+    }
+    .member :global(img),
+    .placeholder {
+      height: calc(var(--h) * 0.62);
+    }
+    .placeholder {
+      width: calc(var(--h) * 0.31);
+    }
+  }
+
+  /* With motion the Work and Review stages pin while their scene plays;
+     story.ts drives them from scroll. The still frames above are the CSS
+     defaults, so reduced motion and no JS get the finished scene. */
+  @media (prefers-reduced-motion: no-preference) {
+    .is-live .work {
+      height: 400vh;
+    }
+    .is-live .work-stage {
+      position: sticky;
+      top: 0;
+    }
+    .is-live .review {
+      height: 460vh;
+    }
+    .is-live .review-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      .member {
+        animation: member-in linear both;
         animation-timeline: view();
-        animation-range: entry 20% cover 45%;
+        animation-range: entry calc(var(--i) * 10%) entry
+          calc(70% + var(--i) * 10%);
       }
     }
   }
-  @keyframes day-reveal {
+  @keyframes member-in {
     from {
-      clip-path: inset(0 100% 0 0);
+      opacity: 0;
+      translate: 0 2.5rem;
     }
   }
 </style>
+
+<script>
+  import { initStory } from "@/scripts/story";
+
+  const story = document.getElementById("story");
+  if (story) initStory(story);
+</script>

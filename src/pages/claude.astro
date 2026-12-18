@@ -20,7 +20,7 @@ const { sessions, commits, prsMerged } = day.totals;
 
 <Base
   title="A workday with Claude Code - Ikhsanuddin"
-  description={`One real workday of my Claude Code agents, replayed: ${sessions} sessions, ${commits} commits, ${prsMerged} pull requests merged.`}
+  description={`A replay of one real workday with my Claude Code agents, with ${sessions} sessions, ${commits} commits and ${prsMerged} pull requests merged.`}
 >
   <main
     id="main"
@@ -58,7 +58,7 @@ const { sessions, commits, prsMerged } = day.totals;
                 <span class="dot size-2 rounded-full bg-light-secondary dark:bg-dark-accent" />
                 {a.parent && (
                   <span class="text-light-accent/50 dark:text-gray-500" aria-hidden="true">
-                    ↳
+                    └
                   </span>
                 )}
                 {a.name}
