@@ -50,8 +50,14 @@ void main() {
     vec2 target = c.xy + (face && uInkMix > 0.5 ? aInk : aTarget.yz) * c.zw;
     float kb = clamp((uBuild - aStar.w * 0.4) / 0.6, 0.0, 1.0);
     kb = 1.0 - pow(1.0 - kb, 3.0);
-    tang = normalize(target - uThroat + 0.001);
-    len = 50.0 * sin(kb * 3.14159);
+    // Card stars settle into dashes: along the edges for the outline, flat for text rows.
+    vec2 fly = normalize(target - uThroat + 0.001);
+    bool side = aTarget.y < 0.001 || aTarget.y > 0.999;
+    bool edge = side || aTarget.z < 0.001 || aTarget.z > 0.999;
+    vec2 rest = side ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+    float settle = face ? 0.0 : smoothstep(0.6, 1.0, kb);
+    tang = normalize(mix(fly, rest * sign(dot(fly, rest) + 0.0001), settle));
+    len = 50.0 * sin(kb * 3.14159) + settle * (edge ? 18.0 : 8.0);
     head = mix(uThroat, target, kb);
     alpha = smoothstep(0.0, 0.12, kb) * (1.0 - uCards);
     even = kb;
@@ -143,6 +149,7 @@ function rng(seed: number) {
 // `face` is "cols,cells": the portrait's glyph density on a grid, one base-36 digit a cell.
 function stars(count: number, face = "") {
   const rand = rng(7);
+  const rt = rng(11); // targets draw from their own stream so the sky layout never shifts
   const star = new Float32Array(count * 4);
   const color = new Float32Array(count * 3);
   const target = new Float32Array(count * 3);
@@ -158,12 +165,12 @@ function stars(count: number, face = "") {
   const paper = cdf(d.map((x) => (1 - x / max) ** 3));
   const glyph = cdf(d.map((x) => (x / max) ** 2));
   const pick = (c: number[]) => {
-    const r = rand();
+    const r = rt();
     const i = Math.max(0, c.findIndex((x) => x >= r));
-    return [((i % +cols) + rand()) / +cols, (Math.floor(i / +cols) + rand()) / (d.length / +cols)];
+    return [((i % +cols) + rt()) / +cols, (Math.floor(i / +cols) + rt()) / (d.length / +cols)];
   };
   // Each card gets a dotted outline, a title bar and lines of "text" on a character grid.
-  const rows = Array.from({ length: 4 }, () => Array.from({ length: 11 }, () => 0.15 + rand() * 0.75));
+  const rows = Array.from({ length: 4 }, () => Array.from({ length: 11 }, () => 0.15 + rt() * 0.75));
   for (let i = 0; i < count; i++) {
     const big = rand() ** 7;
     star.set([rand(), rand() * Math.PI, 0.75 + 2.1 * big, rand()], i * 4);
@@ -179,23 +186,23 @@ function stars(count: number, face = "") {
       base.map((c) => c * Math.min(b, 1)),
       i * 3,
     );
-    if (d.length && rand() < 0.65) {
+    if (d.length && rt() < 0.55) {
       target.set([4, ...pick(paper)], i * 3);
       ink.set(pick(glyph), i * 2);
       continue;
     }
-    const card = Math.floor(rand() * 4);
-    const kind = rand();
+    const card = Math.floor(rt() * 4);
+    const kind = rt();
     let u, v;
-    if (kind < 0.3) {
-      const t = rand() * 2;
-      const side = rand() < 0.5;
+    if (kind < 0.4) {
+      const t = rt() * 2;
+      const side = rt() < 0.5;
       [u, v] = side ? [t % 1, t < 1 ? 0 : 1] : [t < 1 ? 0 : 1, t % 1];
-    } else if (kind < 0.4) {
-      [u, v] = [rand(), 0.06];
+    } else if (kind < 0.5) {
+      [u, v] = [rt(), 0.06];
     } else {
-      const row = Math.floor(rand() * 11);
-      u = 0.06 + Math.round(rand() * rows[card][row] * 40) / 40;
+      const row = Math.floor(rt() * 11);
+      u = 0.06 + Math.round(rt() * rows[card][row] * 40) / 40;
       v = 0.16 + row * 0.075;
     }
     target.set([card, u, v], i * 3);
