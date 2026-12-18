@@ -1,4 +1,5 @@
-/* Clawd on the Experience timeline (src/scripts/clawd-trail.ts). */
+/* Clawd on the Experience timeline and down to Contact (src/scripts/clawd-trail.ts).
+   The layer covers the timeline only; Clawd and the prints overflow it below. */
 .clawd-trail {
   position: absolute;
   inset: 0;
