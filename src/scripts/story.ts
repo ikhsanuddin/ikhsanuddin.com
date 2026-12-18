@@ -38,15 +38,28 @@ export function initStory(root: HTMLElement) {
     { rootMargin: "100% 0px" },
   ).observe(work);
 
-  // Rail: the dot sits on stop i when section i reaches the scroll padding.
+  // Rail stops: the scroll offset where each scene is finished (Work settled with the fan
+  // open, Review with the report open before the stamp), not where its section starts.
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const stopY = () =>
+    sections.map((s, i) => {
+      const r = s.getBoundingClientRect();
+      const top = r.top + scrollY;
+      if (i === 0) return 0;
+      if (i === 3) return Math.max(top - pad, top + r.height - innerHeight);
+      if (still) return top;
+      return i === 1 ? top + 0.95 * r.height - innerHeight : top + 0.725 * (r.height - innerHeight);
+    });
+  // The dot sits on stop i at its offset; the label is current once its section is in.
   let current = 0;
   const updateRail = () => {
-    const tops = sections.map((s) => s.getBoundingClientRect().top - pad);
+    const Y = stopY();
+    let d = 0;
+    while (d < 3 && scrollY >= Y[d + 1]) d++;
+    const f = d < 3 ? clamp((scrollY - Y[d]) / (Y[d + 1] - Y[d])) : 0;
+    rail.style.setProperty("--rail", ((d + f) / 3).toFixed(4));
     let i = 0;
-    while (i < 3 && tops[i + 1] <= 1) i++;
-    const f = i < 3 ? clamp(-tops[i] / (tops[i + 1] - tops[i])) : 0;
-    rail.style.setProperty("--rail", ((i + f) / 3).toFixed(4));
+    while (i < 3 && sections[i + 1].getBoundingClientRect().top - pad <= 1) i++;
     if (i !== current) {
       links[current].removeAttribute("aria-current");
       links[i].setAttribute("aria-current", "true");
@@ -62,6 +75,20 @@ export function initStory(root: HTMLElement) {
   };
   let flood = 1;
   let workP = 0;
+
+  // A rail click goes to the finished scene, with the hash and focus a plain anchor would give.
+  const go = (i: number, behavior: ScrollBehavior) => scrollTo({ top: stopY()[i], behavior });
+  links.forEach((a, i) =>
+    a.addEventListener("click", (e) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      go(i, still ? "instant" : "smooth");
+      if (location.hash !== a.hash) history.pushState(null, "", a.hash);
+      sections[i].focus({ preventScroll: true });
+    }),
+  );
+  const linked = links.findIndex((a) => a.hash === location.hash);
+  if (linked > 0) addEventListener("load", () => go(linked, "instant"), { once: true });
 
   // The crew: 3D Clawds in one canvas fixed over the viewport. Clawd first stands big
   // beside the Work portrait, then walks into Review. Loaded once either is close.
@@ -171,10 +198,9 @@ export function initStory(root: HTMLElement) {
   };
   // A keyboard user tabbing into Work lands on the finished scene.
   work.addEventListener("focusin", (e) => {
-    if (!(e.target as HTMLElement).matches(":focus-visible")) return;
+    if (e.target === work || !(e.target as HTMLElement).matches(":focus-visible")) return;
     const r = work.getBoundingClientRect();
-    if ((innerHeight - r.top) / r.height < 0.84)
-      scrollTo({ top: scrollY + r.top - innerHeight + 0.84 * r.height, behavior: "instant" });
+    if ((innerHeight - r.top) / r.height < 0.84) go(1, "instant");
   });
 
   // Clawd pops up big beside the portrait as the fan opens and waves. Review pins with him still
@@ -197,7 +223,7 @@ export function initStory(root: HTMLElement) {
     const W = st.width;
     const H = st.height;
     const S = [W / 2, H * 0.62];
-    review.style.setProperty("--rt", smooth(clamp((v - 0.6) / 0.14)).toFixed(3));
+    review.style.setProperty("--rt", smooth(clamp((v - 0.6) / 0.12)).toFixed(3)); // open by 0.72
     review.style.setProperty("--st", (clamp((v - 0.73) / 0.05) ** 2).toFixed(3));
 
     const poses = gaitState.map((g, i): Pose => {
