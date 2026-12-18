@@ -253,6 +253,7 @@ export function initStory(root: HTMLElement) {
         const k = (v - 0.88) / 0.12;
         x = M[0] + 1.5 * px * k;
         y = lerp(M[1], H + 1.6 * px, k * k);
+        if (v >= 1) s = 0; // gone, or the fixed canvas would bring him back as the stage scrolls up
       }
 
       if (!screen) [x, y] = [x + st.left, y + st.top];
