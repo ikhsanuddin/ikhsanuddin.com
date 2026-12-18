@@ -106,19 +106,23 @@ const railStops = [
   ["ship", "Ship"],
 ];
 
+// Each bullet is [bold lead, rest of the same sentence], so a recruiter
+// scanning the bold text still reads the keyword and the claim.
 const experiences = [
   {
-    period: "February 2026 - Present",
+    period: "February 2026 - December 2026",
     title: "Full-Stack Engineer",
     company: "Boon (getboon.ai), US (Remote)",
     bullets: [
-      "Build AI-assisted features for construction preconstruction, including document analysis and bid generation. Customers report bill-of-materials prep dropping from 2-3 days to about 1.5 hours.",
-      "Built the guided onboarding for new Boon Agent users, including generated use-case tiles, a default-deny integration contract for skill runs, and trial-scoped OAuth.",
-      "Led the Takeoff V2 move of the blueprint canvas from a React component graph to a PixiJS/WebGL renderer, with an rbush spatial index, a tiled rendering pipeline with level of detail, and crisp zoom at V1 parity.",
-      "In the V2 prototype, on a page with 1,366 annotations, cut click-to-select from 591 ms to 1.9 ms, took panning from a 45-second freeze to 55.7 fps, and cut JS heap from 222-244 MB to 116 MB.",
-      "Planned and measured the trial funnel and its metrics, with Amplitude instrumentation and UTM attribution.",
-      "Contributed to 65% of the third-party integrations, including Procore, Egnyte, Outlook, and Google.",
-      "Own product features end to end across interface design, application logic, deployment, and monitoring, in React and Ruby on Rails.",
+      ["Built AI product features", " that read construction documents and help contractors prepare bids, and customers report that bill-of-materials prep dropped from 2-3 days to about 1.5 hours."],
+      ["Led the PixiJS and WebGL rebuild", " of the Takeoff blueprint canvas (Takeoff V2), moving it off a React component graph and adding an rbush spatial index, tiled rendering with level of detail and crisp zoom at V1 parity."],
+      ["Improved canvas performance", " in the V2 prototype on a page with 1,366 annotations, taking click-to-select from 591 ms to 1.9 ms, panning from a 45-second freeze to 55.7 fps and JS heap from 222-244 MB to 116 MB."],
+      ["Owned full-stack features end to end", " in React, TypeScript, Ruby on Rails and Python (Django, FastAPI), from interface design to deployment and monitoring."],
+      ["Set up an AI coding-agent workflow", " that took tickets to merged pull requests, with my sign-off on each plan, my own test of the result, a second AI review for bugs and security, and a teammate's approval before merge."],
+      ["Built the guided onboarding", " for new Boon Agent trial users, with suggested use cases, deny-by-default access to connected tools and OAuth sign-in limited to the trial."],
+      ["Planned and instrumented the trial funnel", " in Amplitude, tracking how trial users move through it and which campaigns bring them in."],
+      ["Contributed to 65% of the third-party integrations", ", including Procore, Egnyte, Outlook and Google."],
+      ["Authored 418 merged pull requests", " across 10 repositories between February and December 2026, 94 of them in November."],
     ],
   },
   {
@@ -127,10 +131,10 @@ const experiences = [
     company:
       "Undercurrent Technologies Pte Ltd (undercurrent.tech), Singapore (Remote)",
     bullets: [
-      "Owned 5 backend services in TypeScript and Go for a decentralized exchange platform.",
-      "Designed and implemented Telegram-based applications integrated with Web3 wallet services, enabling secure user transactions for a Telegram community of 25,000+ members.",
-      "Delivered Phaser.js game features as daily active users grew from 3,000 to 6,000.",
-      "Worked in a fully remote, cross-border team of 3 to 6 people, communicating asynchronously via GitHub and Discord.",
+      ["Owned 5 backend services", " in TypeScript and Go for a decentralized crypto exchange."],
+      ["Designed and built Telegram apps", " connected to Web3 wallets, handling secure transactions for a Telegram community of 25,000+ members."],
+      ["Shipped Phaser.js game features", " while daily active users grew from 3,000 to 6,000."],
+      ["Worked fully remote", " in a cross-border team of 3 to 6 people, writing updates on GitHub and Discord and taking part in architecture decisions and code reviews."],
     ],
   },
   {
@@ -138,11 +142,12 @@ const experiences = [
     title: "Technical Lead",
     company: "TwoSpaces, Kota Tangerang Selatan, Banten, Indonesia",
     bullets: [
-      "Led end-to-end delivery of 6 projects, from planning and architecture to deployment and monitoring: payment gateway, merchant, and property management services, a third-party IoT integration, marketing metrics, and a website rebuild.",
-      "Rebuilt the website from Laravel to Next.js in 3 weeks.",
-      "Moved deployments from manual releases to CI/CD with zero downtime, migrated services from standard VMs to Kubernetes on AWS, and set a weekly release cadence.",
-      "Ran a proof of concept with NEC for KYC verification, face payment, and self check-in.",
-      "Led 2 junior engineers and worked alongside 2 seniors, mentoring through code reviews, pair programming, and technical guidance.",
+      ["Led 6 projects", " from planning to deployment and monitoring, covering payment gateway, merchant and property management services, a third-party IoT integration, marketing metrics and a website rebuild."],
+      ["Moved releases to zero-downtime CI/CD", ", migrated services from VMs to Kubernetes on AWS and set a weekly release schedule."],
+      ["Rebuilt the company website in Next.js", ", moving it off Laravel in 3 weeks with a new responsive interface."],
+      ["Ran a proof of concept with NEC", " for KYC verification, face payment and self check-in."],
+      ["Led and mentored 2 junior engineers", " alongside 2 senior engineers, through code reviews, pair programming and technical guidance."],
+      ["Turned stakeholder requirements", " into technical plans the team could build."],
     ],
   },
   {
@@ -150,9 +155,10 @@ const experiences = [
     title: "Technical Lead",
     company: "Tekno Kreasi Nyata, Tangerang, Indonesia",
     bullets: [
-      "Led a 14-person engineering team (4 frontend, 5 backend, 2 database, 1 DevOps, 2 QA), setting technical direction and enforcing coding standards.",
-      "Analyzed a client's financial reporting system and proposed moving it to Kafka and microservices, scaling it from 5,000 to 100,000 incoming transactions per minute.",
-      "Worked cross-functionally with Customer Support, Finance, the CTO, and the CEO.",
+      ["Led a 14-person engineering team", " (4 frontend, 5 backend, 2 database, 1 DevOps, 2 QA) and set its technical direction and coding standards."],
+      ["Proposed a Kafka and microservices design", " for a client's financial reporting system that raised its capacity from 5,000 to 100,000 incoming transactions per minute."],
+      ["Worked cross-functionally", " with Customer Support, Finance, the CTO and the CEO."],
+      ["Onboarded new engineers", " and stayed hands-on with hard problems across frontend, backend and infrastructure."],
     ],
   },
   {
@@ -160,27 +166,26 @@ const experiences = [
     title: "Lead Frontend Engineer",
     company: "Tekno Kreasi Nyata, Tangerang, Indonesia",
     bullets: [
-      "Led the frontend team as it grew from 1 to 4 engineers, having joined as the company's first employee.",
-      "Owned stack selection for new projects and managed team capacity.",
-      "Maintained a B2B white-label product serving 144 tenants, built as single-tenant software running on multi-tenant Kubernetes infrastructure.",
+      ["Led the frontend team", " as it grew from 1 to 4 engineers, after joining as the company's first employee."],
+      ["Chose the stack for new projects", " and planned team capacity."],
+      ["Maintained a white-label B2B product", " for 144 tenants, run as single-tenant software on shared Kubernetes infrastructure on Google Cloud."],
     ],
   },
   {
     period: "November 2018 - April 2019",
-    title: "Senior Frontend Engineer",
+    title: "Senior Frontend Engineer (project-based)",
     company: "Tekno Kreasi Nyata, Tangerang, Indonesia",
     bullets: [
-      "Led frontend delivery for lightweight, maintainable web applications.",
-      "Developed reusable frontend patterns aligned with business and product requirements.",
-      "Built back-office interfaces in React and greenfield projects in Vue and Nuxt.",
+      ["Built React admin screens", " and started new projects from scratch in Vue and Nuxt."],
+      ["Led frontend delivery", " of lightweight web apps, with reusable patterns that fit business and product needs."],
     ],
   },
   {
     period: "September 2018 - February 2019",
     title: "Senior Frontend Engineer",
-    company: "Coconutlab Ltd, Indonesia",
+    company: "Coconutlab, Indonesia",
     bullets: [
-      "Built and shipped ULO (ulo.life), a production React Native mobile app with 10,000+ downloads.",
+      ["Built and released a React Native app", ", ULO (ulo.life), with 10,000+ downloads."],
     ],
   },
   {
@@ -188,8 +193,8 @@ const experiences = [
     title: "Senior Frontend Engineer",
     company: "Yamisok, Tangerang, Indonesia",
     bullets: [
-      "Rebuilt the company website using Vue.js and Bootstrap 4.",
-      "Mentored 2 frontend engineers.",
+      ["Rebuilt the company website in Vue.js", " and Bootstrap 4."],
+      ["Mentored 2 frontend engineers", " on the team."],
     ],
   },
   {
@@ -197,9 +202,8 @@ const experiences = [
     title: "Junior Software Engineer",
     company: "Yamisok, Tangerang, Indonesia",
     bullets: [
-      "Translated designs into production HTML and CSS using Bootstrap 3.",
-      "Built a gamer portal for online tournaments used by 4,000 players, covering upper and lower bracket systems, feeds, realtime chat, and marketing email.",
-      "Supported the Laravel backend alongside frontend work.",
+      ["Built an online tournament portal", " in Laravel and Bootstrap 3 for 4,000 players, with tournament brackets, activity feeds, live chat and marketing email."],
+      ["Turned designs into production pages", " in HTML, CSS and Bootstrap 3, and supported the Laravel backend."],
     ],
   },
 ];
@@ -333,7 +337,7 @@ const skillGroups = [
               <p>
                 AI coding agents build and test in parallel, far faster than I
                 could alone. I brief them, review what comes back and decide
-                what ships. The meetings stay with me: I talk with clients and
+                what ships. The meetings stay with me. I talk with clients and
                 teammates myself, with four hours of overlap with US time.
               </p>
               <a class="arrow-link" href="/claude">Watch a real workday</a>
@@ -371,7 +375,7 @@ const skillGroups = [
                     <p class="ag-prompt">&gt;</p>
                     <p class="ag-title">Available Agents</p>
                     <p>{"> "}<span class="ag-dot">●</span>{" "}<span class="ag-name">default</span>{"  Default agent"}</p>
-                    <p>{"  "}<span class="ag-name">orbit</span>{"  Multi-agent code orchestrator: generate → review → test → refine."}</p>
+                    <p>{"  "}<span class="ag-name">orbit</span>{"  Multi-agent code orchestrator that generates, reviews, tests and refines."}</p>
                     <p class="ag-keys"><b>Keyboard:</b>{" ↑/↓ Navigate  enter Select  esc Go Back"}</p>
                     <p class="ag-model">Gemini 4 Argon · medium</p>
                   </div>
@@ -429,8 +433,8 @@ const skillGroups = [
             <h2 id="review-title">Agents do the checking. I sign off.</h2>
             <p>
               I send a change out to parallel agents for tests and profiling,
-              then read every result before it ships. This is the review that
-              closed Takeoff V2, the blueprint canvas I led at Boon.
+              then read every result before it ships. This one covers the
+              Takeoff V2 prototype, the blueprint canvas rebuild I led at Boon.
             </p>
           </div>
 
@@ -456,15 +460,14 @@ const skillGroups = [
                     <tr><td>JS heap</td><td>222-244 MB</td><td>116 MB</td><td><span class="tag">Pass</span></td></tr>
                   </tbody>
                 </table>
-                <p class="r-note">Measured on a page with 1,366 annotations.</p>
+                <p class="r-note">Measured on the V2 prototype, on a page with 1,366 annotations.</p>
                 <div class="decision">
                   <p class="d-head">Need your decision</p>
                   <p class="d-ask">
                     Roll Takeoff V2 out to every account now, or keep it behind
                     the flag one more week?
                   </p>
-                  <p><b>Recommendation:</b> roll it out to every account now.</p>
-                  <p><b>Reason:</b> all three checks pass on the heaviest page we have.</p>
+                  <p><b>We recommend rolling it out now.</b> All three checks pass on the heaviest page we have.</p>
                 </div>
               </div>
               <p class="stamp">Reviewed <small>Roll it out</small></p>
@@ -501,7 +504,6 @@ const skillGroups = [
           <a class="case-link" href="#section-experience">
             <span class="eyebrow">Case study</span>
             <span class="case-title">Takeoff V2 and the rest of the Boon work</span>
-            <span aria-hidden="true">↓</span>
           </a>
         </div>
 
@@ -541,17 +543,17 @@ const skillGroups = [
               <p>
                 I have spent 10 years building web products, and since 2023 I
                 have worked fully remote with teams in Singapore and the US. At
-                Boon I own AI-assisted preconstruction features end to end in
-                React and Ruby on Rails, and I led the Takeoff V2 move to a
-                PixiJS/WebGL canvas.
+                Boon I owned AI features for construction preconstruction end to
+                end in React, Ruby on Rails and Python, and I led Takeoff V2,
+                the rebuild of the blueprint canvas in PixiJS and WebGL.
               </p>
               <p>
                 Before that I owned 5 backend services in TypeScript and Go for
-                a decentralized exchange, and led teams in Indonesia from 2019
-                to 2023. As technical lead at Tekno Kreasi Nyata I led a
-                14-person team and proposed the Kafka and microservices
-                architecture that scaled a client financial reporting system
-                from 5,000 to 100,000 incoming transactions per minute.
+                a decentralized exchange. From 2019 to 2023 I led teams in
+                Indonesia. As technical lead at Tekno Kreasi Nyata I ran a
+                14-person team and proposed the Kafka and microservices design
+                that took a client's financial reporting system from 5,000 to
+                100,000 incoming transactions per minute.
               </p>
             </div>
           </div>
@@ -566,10 +568,10 @@ const skillGroups = [
             <dl class="mt-6 space-y-5">
               <div>
                 <dt class="text-sm text-light-accent dark:text-gray-400">
-                  Currently
+                  Latest role
                 </dt>
                 <dd class="font-medium">
-                  Full-Stack Engineer at Boon (US, remote)
+                  Full-Stack Engineer at Boon (US, remote), 2026
                 </dd>
               </div>
               <div>
@@ -585,7 +587,7 @@ const skillGroups = [
                   Core stack
                 </dt>
                 <dd class="font-medium">
-                  React, TypeScript, Ruby on Rails, PixiJS/WebGL, Node.js, Go
+                  React, TypeScript, Ruby on Rails, PixiJS/WebGL, Python, Node.js, Go
                 </dd>
               </div>
               <div>
@@ -623,12 +625,12 @@ const skillGroups = [
                   {exp.company}
                 </div>
                 <ul class="max-w-3xl space-y-2 text-light-accent dark:text-gray-300">
-                  {exp.bullets.map((bullet) => (
+                  {exp.bullets.map(([lead, rest]) => (
                     <li class="flex gap-2">
-                      <span class="text-light-secondary dark:text-dark-accent mt-1" aria-hidden="true">
-                        →
+                      <span class="text-light-secondary dark:text-dark-accent" aria-hidden="true">
+                        •
                       </span>
-                      <span>{bullet}</span>
+                      <span><b class="font-bold dark:text-white">{lead}</b>{rest}</span>
                     </li>
                   ))}
                 </ul>
@@ -965,9 +967,6 @@ const skillGroups = [
     font-weight: 600;
     color: var(--hot);
   }
-  .arrow-link::after {
-    content: " \2192";
-  }
 
   /* About me and Work share a sticky night sky. About stays dark in both
      themes; in Work it fades to the page colour as the stars rain down. */
@@ -1047,9 +1046,6 @@ const skillGroups = [
     letter-spacing: 0.14em;
     text-transform: uppercase;
     opacity: 0.6;
-  }
-  .scroll-cue::after {
-    content: " \2193";
   }
 
   /* Work: the copy, the ASCII portrait and the four agents held like a hand
