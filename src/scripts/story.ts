@@ -1,18 +1,14 @@
 // Homepage story: the side rail, the Work agents and the Review crew, all
 // driven from scroll in one rAF loop. The sky lives in sky.ts.
 import { startSky } from "./sky";
+import type { Pose } from "./review-crew";
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const backOut = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
-// Props in Clawd's pixel style: laptop, checkbox (ticked midway), box.
-const PROPS = [
-  `<svg viewBox="0 0 8 6" shape-rendering="crispEdges"><rect x="1" width="6" height="4" fill="#521c0d"/><rect x="2" y="1" width="3" height="1" fill="#ff9b45"/><rect x="2" y="2" width="4" height="1" fill="#f4e7e1"/><rect y="4" width="8" height="1" fill="#b93a12"/></svg>`,
-  `<svg viewBox="0 0 7 7"><rect width="7" height="7" fill="#521c0d"/><rect x="1" y="1" width="5" height="5" fill="#fff7ec"/><path d="M1.6 3.6 3 5 5.6 1.6" fill="none" stroke="#b93a12" stroke-width="1.3"/></svg>`,
-  `<svg viewBox="0 0 9 7" shape-rendering="crispEdges"><rect width="9" height="7" fill="#521c0d"/><rect x="1" y="1" width="7" height="5" fill="#ff9b45"/><rect x="1" y="3" width="7" height="1" fill="#b93a12"/></svg>`,
-];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function initStory(root: HTMLElement) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -50,8 +46,45 @@ export function initStory(root: HTMLElement) {
     header?.classList.toggle("dark", skyBottom > (header?.offsetHeight ?? 64));
   };
 
+  // Review crew: 3D Clawds in one canvas, loaded once Review is a screen away.
+  const stage = review.querySelector<HTMLElement>(".review-stage")!;
+  const slot = review.querySelector<HTMLElement>(".report-slot")!;
+  const canvas = review.querySelector<HTMLCanvasElement>(".crew")!;
+  const n = still ? 1 : 5 + Math.floor(Math.random() * 6);
+  let draw: ((poses: Pose[], px: number) => void) | null = null;
+  const spots = () => {
+    const st = stage.getBoundingClientRect();
+    const sl = slot.getBoundingClientRect();
+    const px = wide.matches ? 54 : 40; // stage px per model unit (Clawd's height)
+    // Clawd stands at the report's bottom-left corner, clear of the note text on a desktop.
+    const M = wide.matches
+      ? [sl.left - st.left - 0.15 * px, sl.bottom - st.top + 0.55 * px]
+      : [sl.left - st.left + 0.3 * px, sl.bottom - st.top + 0.2 * px];
+    return { st, px, M };
+  };
+  const paintStill = () => {
+    const { px, M } = spots();
+    draw?.([{ x: M[0], y: M[1], s: 1, yaw: 0.3, roll: 0, hop: 0, prop: 0, ticked: false, hi: true }], px);
+  };
+  new IntersectionObserver(
+    ([e], io) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      import("./review-crew")
+        .then(({ loadCrew }) => loadCrew(canvas, n))
+        .then((d) => {
+          draw = d;
+          if (still) paintStill();
+          else kick();
+        })
+        .catch(() => {}); // no WebGL: the report still stands on its own
+    },
+    { rootMargin: "100% 0px" },
+  ).observe(review);
+
   if (still) {
     addEventListener("scroll", updateRail, { passive: true });
+    addEventListener("resize", paintStill);
     updateRail();
     return;
   }
@@ -78,94 +111,102 @@ export function initStory(root: HTMLElement) {
     });
   };
 
-  // Review: one Clawd drops in, splits into 5 to 10 clones that scurry around
-  // with props, merges back, opens the report, stamps it and runs off.
-  const stage = review.querySelector<HTMLElement>(".review-stage")!;
-  const slot = review.querySelector<HTMLElement>(".report-slot")!;
-  const main = slot.querySelector<HTMLElement>(".clawd")!;
-  const n = 5 + Math.floor(Math.random() * 6);
-  const crew = [main, ...Array.from({ length: n - 1 }, () => main.cloneNode(true) as HTMLElement)];
-  const paths = crew.map(() =>
-    Array.from({ length: 4 }, () => [0.03 + Math.random() * 0.94, 0.12 + Math.random() * 0.8]),
+  // Review: one Clawd drops in, splits into the clones, they scurry around with props,
+  // merge back, the report opens and gets stamped, Clawd waves and runs off. Positions are
+  // a function of scroll (plus a wander while busy), so scrolling up plays it backward.
+  const paths = Array.from({ length: n }, () =>
+    Array.from({ length: 4 }, () => [0.06 + Math.random() * 0.88, 0.2 + Math.random() * 0.75]),
   );
-  const phase = crew.map(() => Math.random() * 6.3);
-  const facing = crew.map(() => 1);
-  const lastX = crew.map(() => 0);
-  const props = crew.map((c, i) => {
-    const p = document.createElement("span");
-    p.className = `prop prop-${i % 3}`;
-    p.innerHTML = PROPS[i % 3];
-    c.append(p);
-    return p;
-  });
+  const seed = paths.map(() => Math.random() * 6.3);
+  const gaitState = paths.map(() => ({ x: NaN, y: 0, yaw: 0, step: 0, gait: 0, idle: 0 }));
+  let last = 0;
 
   const updateReview = (now: number) => {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
     const r = review.getBoundingClientRect();
     const v = clamp(-r.top / (r.height - innerHeight));
-    const st = stage.getBoundingClientRect();
-    const sl = slot.getBoundingClientRect();
-    const cw = main.offsetWidth;
-    const ch = main.offsetHeight;
-    const W = st.width - cw;
-    const H = st.height - ch;
-    // Same spot as the still frame's CSS: on the report's bottom-left corner.
-    const M = [sl.left - st.left - 0.75 * 16, sl.bottom - st.top + 1.25 * 16 - ch];
-    const S = [W / 2, H * 0.6];
+    const { st, px, M } = spots();
+    const W = st.width;
+    const H = st.height;
+    const S = [W / 2, H * 0.62];
     review.style.setProperty("--rt", smooth(clamp((v - 0.6) / 0.14)).toFixed(3));
-    review.style.setProperty("--st", (clamp((v - 0.74) / 0.06) ** 2).toFixed(3));
-    const step = Math.floor(now / 130);
+    review.style.setProperty("--st", (clamp((v - 0.73) / 0.05) ** 2).toFixed(3));
 
-    crew.forEach((c, i) => {
+    const poses = gaitState.map((g, i): Pose => {
       const path = paths[i].map(([fx, fy]) => [fx * W, fy * H]);
       let [x, y] = M;
-      let o = i ? 0 : 1;
-      let s = 1;
-      let walking = true;
+      let s = i ? 0 : 1;
+      let moves = true;
       let prop = 0;
       let ticked = false;
+      let hi = false;
+      let wave = 0;
       if (v < 0.08) {
         x = S[0];
-        y = lerp(-ch - 40, S[1], backOut(v / 0.08));
-        walking = false;
+        y = lerp(-0.4 * px, S[1], backOut(v / 0.08));
+        moves = false;
       } else if (v < 0.18) {
         const b = smooth((v - 0.08) / 0.1);
         x = lerp(S[0], path[0][0], b);
         y = lerp(S[1], path[0][1], b);
-        if (i) [o, s] = [b, 0.4 + 0.6 * b];
+        if (i) s = b;
       } else if (v < 0.5) {
         const k = (v - 0.18) / 0.32;
         const seg = Math.min(k * 3, 2.999);
         const j = Math.floor(seg);
         const f = smooth(seg - j);
         const wander = Math.sin(Math.PI * k) * Math.min(W, H) * 0.05;
-        x = lerp(path[j][0], path[j + 1][0], f) + Math.sin(now / 760 + phase[i]) * wander;
-        y = lerp(path[j][1], path[j + 1][1], f) + Math.sin(now / 470 + phase[i] * 2) * wander * 0.6;
-        o = 1;
+        x = lerp(path[j][0], path[j + 1][0], f) + Math.sin(now / 760 + seed[i]) * wander;
+        y = lerp(path[j][1], path[j + 1][1], f) + Math.sin(now / 470 + seed[i] * 2) * wander * 0.6;
+        s = 1;
         prop = clamp(Math.sin(Math.PI * k) * 5);
         ticked = k > 0.35 + (i % 4) * 0.1;
       } else if (v < 0.6) {
         const d = smooth((v - 0.5) / 0.1);
         x = lerp(path[3][0], M[0], d);
         y = lerp(path[3][1], M[1], d);
-        const gone = clamp((d - 0.7) / 0.3);
-        if (i) [o, s] = [1 - gone, 1 - 0.5 * gone];
-        else o = 1;
-      } else if (v < 0.82) {
-        walking = false;
+        if (i) s = 1 - clamp((d - 0.7) / 0.3);
+      } else if (v < 0.79) {
+        moves = false;
+      } else if (v < 0.88) {
+        // Stamped: Clawd switches to the hi pose and waves once.
+        moves = false;
+        hi = true;
+        wave = Math.sin(((v - 0.79) / 0.09) * Math.PI * 2) * 0.16;
       } else {
-        const g = (v - 0.82) / 0.18;
-        x = M[0] + 40 * g;
-        y = lerp(M[1], st.height + 20, g * g);
+        const k = (v - 0.88) / 0.12;
+        x = M[0] + 1.5 * px * k;
+        y = lerp(M[1], H + 1.6 * px, k * k);
       }
-      if (Math.abs(x - lastX[i]) > 0.4) facing[i] = x > lastX[i] ? 1 : -1;
-      lastX[i] = x;
-      c.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-      c.style.scale = `${facing[i] * s} ${s}`;
-      c.style.opacity = String(o);
-      c.classList.toggle("step", walking && (step + i) % 2 === 1);
-      c.classList.toggle("ticked", ticked);
-      props[i].style.opacity = String(prop);
+
+      // Face the way it walks (down the page is toward the reader), waddle while walking,
+      // and turn back to the reader once it stands still.
+      if (Number.isNaN(g.x)) [g.x, g.y] = [x, y];
+      const dx = x - g.x;
+      const dy = y - g.y;
+      [g.x, g.y] = [x, y];
+      const moved = Math.hypot(dx, dy);
+      const walking = moves && moved / dt > 12;
+      g.idle = walking ? 0 : g.idle + dt;
+      const want = walking ? Math.atan2(dx, dy) : g.idle > 0.25 || hi ? 0 : g.yaw;
+      g.yaw = wrap(g.yaw + wrap(want - g.yaw) * Math.min(1, dt * 10));
+      g.step += (moved / px) * 9;
+      g.gait += ((walking ? 1 : 0) - g.gait) * Math.min(1, dt * 8);
+      if (g.gait < 0.01) g.gait = 0;
+      return {
+        x,
+        y,
+        s,
+        yaw: g.yaw,
+        roll: Math.sin(g.step) * 0.14 * g.gait + wave,
+        hop: Math.abs(Math.sin(g.step)) * 0.07 * g.gait,
+        prop,
+        ticked,
+        hi,
+      };
     });
+    if (reviewOn) draw?.(poses, px);
   };
 
   let raf = 0;
@@ -183,7 +224,6 @@ export function initStory(root: HTMLElement) {
   addEventListener("scroll", kick, { passive: true });
   addEventListener("resize", kick);
 
-  review.querySelector(".crew")!.append(...crew);
   root.classList.add("is-live");
   new IntersectionObserver(([e]) => {
     reviewOn = e.isIntersecting;

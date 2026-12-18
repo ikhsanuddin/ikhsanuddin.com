@@ -4,7 +4,6 @@ import Icon from "@/components/icons/Icon.astro";
 import day from "@/data/claude-day.json";
 import { Image } from "astro:assets";
 import workstation from "@/assets/workstation.png";
-import { clawdSVG } from "@/scripts/clawd";
 
 // The /claude replay's time-lapse: quiet stretches over 12 minutes are cut.
 const toMin = (t: string) => {
@@ -49,7 +48,6 @@ const railStops = [
   ["review", "Review"],
   ["ship", "Ship"],
 ];
-const clawd = [clawdSVG(0), clawdSVG(1)];
 
 const experiences = [
   {
@@ -402,12 +400,9 @@ const skillGroups = [
               </div>
               <p class="stamp">Reviewed</p>
             </article>
-            <div class="clawd" aria-hidden="true">
-              <span set:html={clawd[0]} /><span class="step-b" set:html={clawd[1]} />
-            </div>
           </div>
 
-          <div class="crew" aria-hidden="true"></div>
+          <canvas class="crew" aria-hidden="true"></canvas>
         </div>
       </section>
 
@@ -1312,74 +1307,14 @@ const skillGroups = [
     position: relative;
     z-index: 1;
   }
+  /* The 3D crew (review-crew.ts) draws over the stage, the report included. */
   .crew {
     position: absolute;
     inset: 0;
     z-index: 2;
-    pointer-events: none;
-  }
-  .clawd {
-    position: absolute;
-    width: 48px;
-    height: 30px;
-  }
-  .clawd > span {
-    position: absolute;
-    inset: 0;
-  }
-  .clawd :global(svg) {
-    display: block;
     width: 100%;
     height: 100%;
-  }
-  .clawd .step-b,
-  .clawd.step > span:first-child {
-    visibility: hidden;
-  }
-  .clawd.step .step-b {
-    visibility: visible;
-  }
-  /* The still frame: Clawd stands on the report's corner. */
-  .report-slot > .clawd {
-    left: -0.75rem;
-    bottom: -1.25rem;
-  }
-  .crew .clawd {
-    top: 0;
-    left: 0;
-  }
-  /* Props are added by story.ts, so they sit outside the scoped styles. */
-  .clawd :global(.prop) {
-    position: absolute;
-    transition: opacity 0.2s;
-  }
-  .clawd :global(.prop svg) {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-  .clawd :global(.prop-0) {
-    left: 66%;
-    top: 40%;
-    width: 46%;
-  }
-  .clawd :global(.prop-1) {
-    left: 30%;
-    top: -60%;
-    width: 40%;
-  }
-  .clawd :global(.prop-2) {
-    left: 20%;
-    top: -58%;
-    width: 60%;
-  }
-  .clawd :global(.prop-1 path) {
-    stroke-dasharray: 7;
-    stroke-dashoffset: 7;
-    transition: stroke-dashoffset 0.25s;
-  }
-  .clawd.ticked :global(.prop-1 path) {
-    stroke-dashoffset: 0;
+    pointer-events: none;
   }
   @media (max-width: 759px) {
     /* Copy and report have to share one phone screen while it is pinned. */
@@ -1415,10 +1350,6 @@ const skillGroups = [
     .review-stage {
       grid-template-columns: minmax(0, 24rem) minmax(0, 42rem);
       align-items: center;
-    }
-    .clawd {
-      width: 64px;
-      height: 40px;
     }
   }
 
