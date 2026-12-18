@@ -318,13 +318,12 @@ const skillGroups = [
           <div class="work-stage">
             <div class="work-copy">
               <p class="eyebrow"><span>02</span> Work</p>
-              <h2 id="work-title">I run the stand-ups. Four agents do the work.</h2>
+              <h2 id="work-title">AI-assisted, so the work ships faster.</h2>
               <p>
-                I brief Claude Code, pi, Codex and Antigravity. They build and
-                test far faster than I could alone, and I review what comes
-                back and decide what ships. Client meetings are still mine: I
-                show up on the call myself, with four hours of overlap with US
-                time.
+                AI coding agents build and test in parallel, far faster than I
+                could alone. I brief them, review what comes back and decide
+                what ships. The meetings stay with me: I talk with clients and
+                teammates myself, with four hours of overlap with US time.
               </p>
               <a class="arrow-link" href="/claude">Watch a real workday</a>
             </div>
@@ -964,6 +963,7 @@ const skillGroups = [
   .night {
     position: relative;
     isolation: isolate;
+    overflow: clip; /* the sticky sky would otherwise hang a screen past Work */
   }
   .sky-wrap {
     position: sticky;
