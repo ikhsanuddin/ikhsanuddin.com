@@ -9,8 +9,19 @@ import sharp from "sharp";
 // Ikhsan's ASCII portrait, one alpha mask per theme (glyphs opaque, paper clear),
 // filled with the palette through CSS mask-image. Palette PNGs keep the alpha
 // small; webp spends several times more because sharp keeps webp alpha lossless.
-const [face, faceDark] = await Promise.all(
-  [faceMask, faceMaskDark].map((src) => getImage({ src, width: 480, format: "png", quality: 5 })),
+// Four expressions per theme (grin, serious, curious, laugh), cut with one crop
+// box per theme so they line up when the face swaps between them.
+const faceFiles = import.meta.glob<{ default: ImageMetadata }>("/src/assets/face-ascii*.png", {
+  eager: true,
+});
+const faces = await Promise.all(
+  ["", "-serious", "-curious", "-laugh"].map((x) =>
+    Promise.all(
+      ["", "-dark"].map((t) =>
+        getImage({ src: faceFiles[`/src/assets/face-ascii${x}${t}.png`].default, width: 480, format: "png", quality: 5 }),
+      ),
+    ),
+  ),
 );
 // The same masks as 40-column grids of glyph density for sky.ts, which sends
 // the About stars to the face: one base-36 digit a cell.
@@ -334,8 +345,9 @@ const skillGroups = [
                 class="face"
                 role="img"
                 aria-label="ASCII art portrait of Ikhsanuddin Syamsuri, smiling"
-                style={`--face-light: url("${face.src}"); --face-dark: url("${faceDark.src}")`}
+                data-art={faces.flat().map((i) => i.src).join(" ")}
               >
+                {faces.map(([l, d]) => <span style={`--l: url("${l.src}"); --d: url("${d.src}")`}></span>)}
               </div>
 
               <div class="hand">
@@ -736,11 +748,8 @@ const skillGroups = [
   </main>
   <noscript>
     <style is:inline>
-      .face::after {
-        mask-image: var(--face-light);
-      }
-      .dark .face::after {
-        mask-image: var(--face-dark);
+      .face span {
+        mask-image: var(--m), linear-gradient(#000 50%, #0000 0);
       }
     </style>
   </noscript>
@@ -1093,34 +1102,102 @@ const skillGroups = [
   /* Each theme has its own art: dark glyphs on a light panel, light glyphs on
      a near-black one. */
   .face::before,
-  .face::after {
-    content: "";
+  .face span {
     position: absolute;
     inset: 0;
   }
   .face::before {
+    content: "";
     border-radius: 4px;
     background: var(--cream);
     box-shadow: 0 0 0 1px var(--line);
     opacity: var(--cards, 1);
   }
-  .face::after {
+  /* One layer per expression: its art, cut by a band that is clear below the
+     face (hidden) or over it (shown). Only the grin shows while the face is still. */
+  .face span {
+    --m: var(--l);
     background: var(--brown);
-    mask: no-repeat center / contain;
+    mask-repeat: no-repeat, repeat-y;
+    mask-position: center, 0 100%;
+    mask-size: contain, 100% 200%;
     mask-mode: alpha;
+    mask-composite: intersect;
     opacity: var(--ink, 1);
+  }
+  .face span:first-child {
+    mask-position: center, 0 0;
   }
   :global(.dark) .face::before {
     background: #140d0a;
   }
-  :global(.dark) .face::after {
+  :global(.dark) .face span {
+    --m: var(--d);
     background: var(--cream);
   }
-  .face-on .face::after {
-    mask-image: var(--face-light);
+  .face-on .face span {
+    mask-image: var(--m), linear-gradient(#000 50%, #0000 0);
   }
-  :global(.dark) .face-on .face::after {
-    mask-image: var(--face-dark);
+  /* Once the rain has built it (story.ts adds .live), the face loops grin, serious,
+     curious, grin, laugh. Each swap moves the bands down one face height in steps,
+     so the next expression prints over the last line by line, like a terminal. */
+  @media (prefers-reduced-motion: no-preference) {
+    .live span {
+      animation: expr 10s infinite both;
+    }
+    .live span:first-child {
+      animation-name: grin;
+    }
+    .live span:nth-child(2) {
+      animation-delay: 1.7s;
+    }
+    .live span:nth-child(3) {
+      animation-delay: 3.7s;
+    }
+    .live span:nth-child(4) {
+      animation-delay: 7.7s;
+    }
+  }
+  @keyframes grin {
+    0%,
+    17% {
+      mask-position: center, 0 0;
+      animation-timing-function: steps(8, jump-none);
+    }
+    20%,
+    57% {
+      mask-position: center, 0 -100%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    60%,
+    77% {
+      mask-position: center, 0 -200%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    80%,
+    97% {
+      mask-position: center, 0 -300%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    100% {
+      mask-position: center, 0 -400%;
+    }
+  }
+  /* The others show once a loop, from their delay: in, hold, out. */
+  @keyframes expr {
+    0% {
+      mask-position: center, 0 100%;
+      animation-timing-function: steps(8, jump-none);
+    }
+    3%,
+    20% {
+      mask-position: center, 0 0;
+      animation-timing-function: steps(8, jump-none);
+    }
+    23%,
+    100% {
+      mask-position: center, 0 -100%;
+    }
   }
   /* Warm light where Clawd stands. story.ts sizes Clawd from its width. */
   .stand {

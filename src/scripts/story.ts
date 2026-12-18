@@ -164,7 +164,11 @@ export function initStory(root: HTMLElement) {
   // rain onto the portrait and the four cards, while the night fades to the page
   // colour. The real ones fade in under them and the cards fan out. All of it is
   // a function of scroll.
-  const targets = [...work.querySelectorAll<HTMLElement>(".term"), work.querySelector<HTMLElement>(".face")!];
+  const face = work.querySelector<HTMLElement>(".face")!;
+  const targets = [...work.querySelectorAll<HTMLElement>(".term"), face];
+  // The face's CSS expression loop restarts from the grin when it comes back on screen or to the tab.
+  document.addEventListener("visibilitychange", () => face.classList.remove("live"));
+  let art: HTMLImageElement[] = []; // held, or the browser may drop them before a switch
   const updateWork = () => {
     const r = work.getBoundingClientRect();
     const p = clamp((innerHeight - r.top) / r.height);
@@ -182,6 +186,13 @@ export function initStory(root: HTMLElement) {
       clawd: smooth(k(0.7, 0.12)),
     };
     for (const [name, v] of Object.entries(vars)) work.style.setProperty(`--${name}`, v.toFixed(3));
+    const f = face.getBoundingClientRect();
+    const live = vars.ink === 1 && f.bottom > 0 && f.top < innerHeight && !document.hidden;
+    face.classList.toggle("live", live);
+    // The first time it plays, fetch the other theme's art too, so a theme switch mid-loop never shows
+    // an empty panel. CORS like mask-image, or the browser will not reuse it.
+    if (live && !art.length)
+      art = face.dataset.art!.split(" ").map((src) => Object.assign(new Image(), { crossOrigin: "anonymous", src }));
     if (!setRain) return;
     // Where they land once Work is pinned at the top, so the rain aims true while it scrolls in.
     const c = sky.getBoundingClientRect();
