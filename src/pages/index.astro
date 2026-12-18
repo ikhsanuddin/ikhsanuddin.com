@@ -2,7 +2,9 @@
 import Base from "@/layouts/Base.astro";
 import Icon from "@/components/icons/Icon.astro";
 import day from "@/data/claude-day.json";
-import { CARD_COUNT, PICKED, PROMPT, cardRows } from "@/scripts/story-data";
+import { Image } from "astro:assets";
+import workstation from "@/assets/workstation.png";
+import { clawdSVG } from "@/scripts/clawd";
 
 // The /claude replay's time-lapse: quiet stretches over 12 minutes are cut.
 const toMin = (t: string) => {
@@ -21,10 +23,33 @@ dayTimes.reduce((x, t, i) => {
 const daySpan = dayPos.get(dayTimes.at(-1)!)!;
 const dayX = (t: string) => (dayPos.get(toMin(t))! / daySpan) * 100;
 
-// Side rail: three identical looped segments, so the four stops sit at
-// 0, 1/3, 2/3 and 1 of the path length.
-const RAIL_SEG = "c 0 50 22 60 16 92 c -5 26 -26 22 -20 -2 c 6 -26 24 6 4 70";
-const RAIL_PATH = `M20 0 ${RAIL_SEG} ${RAIL_SEG} ${RAIL_SEG}`;
+// Ship group shot. Ikhsan drops transparent PNGs into src/assets/ship/; until a
+// file exists its slot renders a labelled placeholder.
+const shipFiles = import.meta.glob<{ default: ImageMetadata }>(
+  "/src/assets/ship/*.png",
+  { eager: true },
+);
+const shipShots = [
+  ["01-beach-couple", "A couple on a beach holiday carrying a suitcase", "Beach trip", 17],
+  ["02-csgo-ct", "A counter-terrorist from CS:GO", "CS:GO", 19],
+  ["03-dota2-juggernaut", "Juggernaut from Dota 2", "Dota 2", 20],
+  ["04-nft-monkey", "The monkey from the Nonkey NFT", "Nonkey", 16],
+  ["05-boon-helmet", "A white contractor helmet with the Boon logo", "Boon", 10],
+] as const;
+const ship = shipShots.map(([file, alt, label, rem]) => ({
+  img: shipFiles[`/src/assets/ship/${file}.png`]?.default,
+  alt,
+  label,
+  rem,
+}));
+
+const railStops = [
+  ["about", "About me"],
+  ["work", "Work"],
+  ["review", "Review"],
+  ["ship", "Ship"],
+];
+const clawd = [clawdSVG(0), clawdSVG(1)];
 
 const experiences = [
   {
@@ -189,121 +214,207 @@ const skillGroups = [
     id="main"
     class="min-h-screen bg-light-bg dark:bg-dark-bg text-light-accent dark:text-white"
   >
-    <!-- Scroll story: prompt, direct, engineer, ship. The copy is real HTML
-         in reading order; story-scene.ts paints the WebGL layer behind it. -->
-    <section id="story" class="story" aria-label="Introduction">
-      <div class="story-stage" aria-hidden="true">
-        <canvas class="story-canvas"></canvas>
-        <p class="story-probe"></p>
-        <div class="story-rail">
-          <svg width="40" height="480" viewBox="0 0 40 480" fill="none">
-            <path d={RAIL_PATH} />
-          </svg>
-          <span class="rail-dot" style={`offset-path: path("${RAIL_PATH}")`}></span>
-          {
-            ["Prompt", "Direct", "Engineer", "Ship"].map((label, i) => (
-              <span class="rail-label" style={`top: ${i * 160}px`}>
-                {label}
-              </span>
-            ))
-          }
-        </div>
+    <!-- Scroll story: About me, Work, Review, Ship. All copy is real HTML in
+         reading order; story.ts adds the sky, the agents and the Review crew. -->
+    <div id="story" class="story">
+      <div class="rail-wrap">
+        <nav class="rail" aria-label="Story sections">
+          <ol>
+            {
+              railStops.map(([id, label], i) => (
+                <li style={`--i: ${i}`}>
+                  <a href={`#${id}`} aria-current={i === 0 ? "true" : undefined}>
+                    <span>{label}</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+          <span class="rail-dot" aria-hidden="true"></span>
+        </nav>
       </div>
 
-      <article id="prompt" class="beat beat-prompt">
-        <p class="prompt-field" aria-hidden="true">{PROMPT.repeat(14)}</p>
-        <div class="beat-body">
-          <p class="eyebrow">Senior Frontend Engineer</p>
-          <h1>Ikhsanuddin Syamsuri</h1>
-          <p class="lead">
-            <span class="caret" aria-hidden="true">&gt;</span> Heavy canvas UI
-            and AI product features. AI drafts the options, I pick the
-            direction, then I engineer it until it is fast on real data.
-          </p>
-          <p class="meta">
-            Boon, US remote <span aria-hidden="true">/</span> 10 years of web
-            products <span aria-hidden="true">/</span> Jakarta, UTC+7
-          </p>
-          <div class="actions">
-            <a
-              class="btn"
-              href="/Ikhsanuddin Syamsuri - Senior Software Engineer.pdf"
-              download
-            >
-              <Icon name="download" /> Download CV
-            </a>
-            <a class="text-link" href="mailto:mail.ikhsanuddin@gmail.com">
-              mail.ikhsanuddin@gmail.com
-            </a>
+      <section id="about" class="about" tabindex="-1" aria-labelledby="about-title">
+        <div class="sky-box">
+          <canvas class="sky" aria-hidden="true"></canvas>
+          <div class="about-body">
+            <p class="eyebrow">Senior Software Engineer</p>
+            <h1 id="about-title">Ikhsanuddin Syamsuri</h1>
+            <p class="lead">
+              <span class="caret" aria-hidden="true">&gt;</span> Heavy canvas UI
+              and AI product features. AI drafts the options, I pick the
+              direction, then I engineer it until it is fast on real data.
+            </p>
+            <p class="meta">
+              Boon, US remote <span aria-hidden="true">/</span> 10 years of web
+              products <span aria-hidden="true">/</span> Jakarta, UTC+7
+            </p>
+            <div class="actions">
+              <a
+                class="btn"
+                href="/Ikhsanuddin Syamsuri - Senior Software Engineer.pdf"
+                download
+              >
+                <Icon name="download" /> Download CV
+              </a>
+              <a class="text-link" href="mailto:mail.ikhsanuddin@gmail.com">
+                mail.ikhsanuddin@gmail.com
+              </a>
+            </div>
+          </div>
+          <p class="scroll-cue" aria-hidden="true">Scroll</p>
+        </div>
+        <div class="dawn" aria-hidden="true"></div>
+      </section>
+
+      <section id="work" class="work" tabindex="-1" aria-labelledby="work-title">
+        <div class="work-stage">
+          <div class="work-copy">
+            <div>
+              <p class="eyebrow"><span>02</span> Work</p>
+              <h2 id="work-title">I build with four AI agents at my desk.</h2>
+            </div>
+            <div>
+              <p>
+                I run Claude Code, pi, Codex and Antigravity in parallel on my
+                own workstation. They draft code and explore designs. I direct
+                the work and decide what ships.
+              </p>
+              <a class="arrow-link" href="/claude">Watch a real workday</a>
+            </div>
+          </div>
+
+          <div class="desk">
+            <div class="desk-photo">
+              <Image
+                src={workstation}
+                alt="A render of my workstation: two monitors on a long desk, a pegboard and shelves under pink and green lights, and me at the keyboard."
+                widths={[800, 1600]}
+                sizes="(min-width: 760px) 80vw, 100vw"
+              />
+              <span class="screen s1" aria-hidden="true"></span>
+              <span class="screen s2" aria-hidden="true"></span>
+              <span class="corner tl" aria-hidden="true"></span>
+              <span class="corner tr" aria-hidden="true"></span>
+              <span class="corner bl" aria-hidden="true"></span>
+              <span class="corner br" aria-hidden="true"></span>
+              <p class="desk-label" aria-hidden="true">
+                <span>Workstation</span><span>4 agents</span>
+              </p>
+            </div>
+
+            <div class="agents" aria-hidden="true">
+              <div class="agent a-claude" data-from="0" style="--n: 5">
+                <div class="win">
+                  <p class="win-bar">Claude Code <i>~/site</i></p>
+                  <code>
+                    <span style="--j: 0">&gt; make the hero sky turn clockwise</span>
+                    <span style="--j: 1" class="dim">● Read src/scripts/sky.ts</span>
+                    <span style="--j: 2" class="dim">● Update sky.ts (+12 -4)</span>
+                    <span style="--j: 3" class="dim">● Bash npm run build</span>
+                    <span style="--j: 4" class="ok">  ✓ built in 6.2s</span>
+                  </code>
+                </div>
+              </div>
+              <div class="agent a-pi" data-from="0" style="--n: 4">
+                <div class="win">
+                  <p class="win-bar">pi <i>~/site</i></p>
+                  <code>
+                    <span style="--j: 0">&gt; tab through the rail links</span>
+                    <span style="--j: 1" class="dim">  About me, Work, Review, Ship</span>
+                    <span style="--j: 2" class="dim">  aria-current follows scroll</span>
+                    <span style="--j: 3" class="ok">  ✓ 4 of 4 stops reachable</span>
+                  </code>
+                </div>
+              </div>
+              <div class="agent a-codex" data-from="1" style="--n: 5">
+                <div class="win">
+                  <p class="win-bar">Codex <i>~/site</i></p>
+                  <code>
+                    <span style="--j: 0">&gt; review the diff for layout shift</span>
+                    <span style="--j: 1" class="dim">  6 files changed</span>
+                    <span style="--j: 2" class="warn">  ! img has no width or height</span>
+                    <span style="--j: 3" class="dim">  patch: width="1600" height="709"</span>
+                    <span style="--j: 4" class="ok">  ✓ CLS 0.00 after the patch</span>
+                  </code>
+                </div>
+              </div>
+              <div class="agent a-anti" data-from="1" style="--n: 5">
+                <div class="win ide">
+                  <p class="win-bar">Antigravity <i>sky.ts</i></p>
+                  <div class="ide-body">
+                    <ul class="ide-files">
+                      <li>pages/</li>
+                      <li>index.astro</li>
+                      <li>scripts/</li>
+                      <li class="on">sky.ts</li>
+                      <li>story.ts</li>
+                    </ul>
+                    <code>
+                      <span style="--j: 0"><b>14</b> const omega = 0.016;</span>
+                      <span style="--j: 1"><b>15</b> const pivot = [w / 2, -0.2 * h];</span>
+                      <span style="--j: 2" class="dim"><b>16</b> // enter right, leave left</span>
+                      <span style="--j: 3"><b>17</b> th = (th0 + omega * t) % PI;</span>
+                      <span style="--j: 4" class="ok">Agent: trying 3 layouts for Work</span>
+                    </code>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <p class="scroll-cue" aria-hidden="true">Scroll</p>
-      </article>
+      </section>
 
-      <article id="direct" class="beat beat-direct">
-        <div class="beat-body">
-          <p class="eyebrow"><span>02</span> Direct</p>
-          <h2>AI drafts the options. I pick the direction.</h2>
-          <p>
-            One prompt now returns four plausible layouts in a minute. Picking
-            the one an estimator can work in all day, and saying why the others
-            fail, is the design work I bring to an AI team.
-          </p>
-        </div>
-        <div class="cards-static" aria-hidden="true">
-          {
-            Array.from({ length: CARD_COUNT }, (_, i) => (
-              <pre class:list={{ picked: i === PICKED }}>{cardRows(i).join("\n")}</pre>
-            ))
-          }
-        </div>
-      </article>
+      <section id="review" class="review" tabindex="-1" aria-labelledby="review-title">
+        <div class="review-stage">
+          <div class="review-copy">
+            <p class="eyebrow"><span>03</span> Review</p>
+            <h2 id="review-title">Agents do the checking. I sign off.</h2>
+            <p>
+              I send a change out to parallel agents for tests and profiling,
+              then read every result before it ships. This is the review that
+              closed Takeoff V2, the blueprint canvas I led at Boon.
+            </p>
+          </div>
 
-      <article id="engineer" class="beat beat-engineer">
-        <div class="beat-body">
-          <p class="eyebrow"><span>03</span> Engineer</p>
-          <h2>Then I make it fast on real data.</h2>
-          <p>
-            At Boon I led Takeoff V2. We moved the blueprint canvas from a React
-            component graph to a PixiJS/WebGL renderer, with an rbush spatial
-            index and tiled rendering with level of detail.
-          </p>
-          <dl class="stats">
-            <div>
-              <dt>Click to select</dt>
-              <dd>
-                <span class="was">591 ms</span><span class="sr-only"> to </span>
-                <span class="now">1.9 ms</span>
-              </dd>
+          <div class="report-slot">
+            <article class="report" aria-labelledby="report-title">
+              <p class="report-bar" aria-hidden="true">takeoff-v2-review.html</p>
+              <div class="report-doc">
+                <p class="r-eyebrow">Review / Boon / Takeoff V2</p>
+                <h3 id="report-title">Takeoff V2 canvas, before and after</h3>
+                <p class="r-summary">
+                  The blueprint canvas moved from a React component graph to a
+                  PixiJS/WebGL renderer, with an rbush spatial index and tiled
+                  rendering with level of detail.
+                </p>
+                <table>
+                  <thead>
+                    <tr><th>Check</th><th>Before</th><th>After</th><th>Result</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Click to select</td><td>591 ms</td><td>1.9 ms</td><td><span class="tag">Pass</span></td></tr>
+                    <tr><td>Panning</td><td>45 s freeze</td><td>55.7 fps</td><td><span class="tag">Pass</span></td></tr>
+                    <tr><td>JS heap</td><td>222-244 MB</td><td>116 MB</td><td><span class="tag">Pass</span></td></tr>
+                  </tbody>
+                </table>
+                <p class="r-note">Measured on a page with 1,366 annotations.</p>
+              </div>
+              <p class="stamp">Reviewed</p>
+            </article>
+            <div class="clawd" aria-hidden="true">
+              <span set:html={clawd[0]} /><span class="step-b" set:html={clawd[1]} />
             </div>
-            <div>
-              <dt>Panning</dt>
-              <dd>
-                <span class="was">45 s freeze</span><span class="sr-only"> to </span>
-                <span class="now">55.7 fps</span>
-              </dd>
-            </div>
-            <div>
-              <dt>JS heap</dt>
-              <dd>
-                <span class="was">222-244 MB</span><span class="sr-only"> to </span>
-                <span class="now">116 MB</span>
-              </dd>
-            </div>
-          </dl>
-          <p class="note">Measured on a page with 1,366 annotations.</p>
-          <p class="note live-only" aria-hidden="true">
-            Point at the drawing or tap it. The nearest of its 1,366 markers
-            lights up from a grid lookup that checks a few dozen of them.
-          </p>
-        </div>
-        <canvas class="sheet-static" aria-hidden="true"></canvas>
-      </article>
+          </div>
 
-      <article id="ship" class="beat beat-ship">
-        <div class="beat-body">
+          <div class="crew" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section id="ship" class="ship" tabindex="-1" aria-labelledby="ship-title">
+        <div class="ship-copy">
           <p class="eyebrow"><span>04</span> Ship</p>
-          <h2>Ten years of shipping web products.</h2>
+          <h2 id="ship-title">Ten years of shipping web products.</h2>
           <p>
             Fully remote with US and Singapore teams since 2023. I work from
             Jakarta (UTC+7) with 4 hours of overlap with US working hours.
@@ -329,9 +440,28 @@ const skillGroups = [
             <span aria-hidden="true">↓</span>
           </a>
         </div>
-      </article>
-    </section>
-    <div class="story-fade" aria-hidden="true"></div>
+
+        <div class="group">
+          {
+            ship.map(({ img, alt, label, rem }, i) => (
+              <div class="member" style={`--i: ${i}; --h: ${rem}rem`}>
+                {img ? (
+                  <Image src={img} alt={alt} height={rem * 32} />
+                ) : (
+                  <div class="placeholder" role="img" aria-label={alt}>
+                    <svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+                      <circle cx="50" cy="34" r="22" />
+                      <path d="M8 160 C8 96 26 70 50 70 S92 96 92 160" />
+                    </svg>
+                    <span aria-hidden="true">{label}</span>
+                  </div>
+                )}
+              </div>
+            ))
+          }
+        </div>
+      </section>
+    </div>
 
     <!-- Claude Section -->
     <section id="section-claude" class="py-20 px-6">
@@ -621,170 +751,137 @@ const skillGroups = [
 
   /* ------------------------------------------------------- scroll story */
   .story {
-    --paper: #edf0f3;
-    --ink: #111a2e;
-    --navy: #0a1838;
-    --pale: #dce6ff;
-    --blue: #3a5bff;
-    --amber: #ff9b45;
+    --cream: #f4e7e1;
+    --orange: #ff9b45;
+    --rust: #b93a12;
+    --brown: #521c0d;
+    --ember: #f2613f;
+    --maroon: #481e14;
+    --space: #090504;
+    --ink: var(--brown);
+    --hot: var(--rust);
+    --line: rgb(82 28 13 / 0.2);
+    --pad: 6vw;
+    --pad-r: 6vw;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono",
       monospace;
     position: relative;
-    color: var(--pale);
+    color: var(--ink);
   }
   :global(.dark) .story {
-    --paper: #0b1020;
-    --ink: #e3e9f6;
+    --ink: var(--cream);
+    --hot: var(--ember);
+    --line: rgb(244 231 225 / 0.18);
   }
-  .story :focus-visible {
-    outline-color: var(--amber);
+  .story > section:focus {
+    outline: none;
   }
-  .beat-prompt :focus-visible {
-    outline-color: var(--blue);
+  @media (min-width: 760px) {
+    /* Keep copy clear of the rail on the right. */
+    .story {
+      --pad-r: max(6vw, 9.5rem);
+    }
   }
 
-  .story-stage {
+  /* Side rail: a straight line, four stops, a dot that travels with scroll. */
+  .rail-wrap {
     position: sticky;
     top: 0;
+    z-index: 30;
     height: 100vh;
     margin-bottom: -100vh;
-    overflow: hidden;
-    background: var(--paper);
+    pointer-events: none;
   }
-  .story-canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    transition: opacity 0.6s;
-  }
-  .is-live .story-canvas {
-    opacity: 1;
-  }
-
-  .story-probe {
-    position: absolute;
-    top: 0;
-    left: 0;
-    padding: 0.3rem 0.5rem;
-    font: 600 0.7rem/1 var(--mono);
-    white-space: pre;
-    color: var(--navy);
-    background: var(--amber);
-    border-radius: 2px;
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  .story-probe.on {
-    opacity: 1;
-  }
-
-  /* Side rail: a looped ink path with a dot that travels with the story. */
-  .story-rail {
+  .rail {
+    --rail-h: min(16rem, 40vh);
     position: absolute;
     top: 50%;
     right: 2.5vw;
-    width: 40px;
-    height: 480px;
+    height: var(--rail-h);
     translate: 0 -50%;
     color: var(--ink);
-    visibility: hidden;
+    pointer-events: auto;
     transition: color 0.4s;
   }
-  .is-live .story-rail {
-    visibility: visible;
+  .rail.on-sky {
+    color: var(--cream);
   }
-  .story-rail:not([data-beat="0"]) {
-    color: var(--pale);
+  .rail ol {
+    position: relative;
+    height: 100%;
   }
-  .story-rail path {
-    stroke: currentColor;
-    stroke-opacity: 0.35;
-    stroke-width: 1.25;
+  .rail ol::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 5px;
+    width: 1px;
+    background: currentColor;
+    opacity: 0.4;
+  }
+  .rail li {
+    position: absolute;
+    right: 0;
+    top: calc(var(--i) * 100% / 3);
+    translate: 0 -50%;
+  }
+  .rail a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0 0.4rem 0.5rem;
+    font: 500 0.68rem/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.6;
+    transition: opacity 0.3s;
+  }
+  .rail a::after {
+    content: "";
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .rail a[aria-current="true"],
+  .rail a:hover,
+  .rail a:focus-visible {
+    opacity: 1;
+  }
+  .rail a[aria-current="true"] {
+    font-weight: 700;
   }
   .rail-dot {
     position: absolute;
     top: 0;
-    left: 0;
-    width: 12px;
-    height: 12px;
+    right: 1px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
-    background: var(--amber);
-    box-shadow: 0 0 0 5px rgb(255 155 69 / 0.22);
-    offset-distance: calc(var(--rail, 0) * 100%);
-    offset-rotate: 0deg;
+    background: var(--orange);
+    box-shadow: 0 0 0 5px rgb(255 155 69 / 0.3);
+    translate: 0 calc(var(--rail, 0) * var(--rail-h) - 50%);
+    pointer-events: none;
   }
-  .rail-label {
-    position: absolute;
-    right: 36px;
-    translate: 0 -50%;
-    font: 500 0.68rem/1 var(--mono);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    opacity: 0.45;
-    transition: opacity 0.3s;
-  }
-  [data-beat="0"] .rail-label:nth-child(3),
-  [data-beat="1"] .rail-label:nth-child(4),
-  [data-beat="2"] .rail-label:nth-child(5),
-  [data-beat="3"] .rail-label:nth-child(6) {
-    opacity: 1;
-  }
-  @media (max-height: 760px) {
-    .story-rail {
-      scale: 0.7;
+  @media (max-width: 759px) {
+    .rail {
+      right: 4px;
+    }
+    .rail a {
+      padding: 7px 0 7px 7px;
+    }
+    .rail a span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 
-  /* Beats. Without the WebGL layer (reduced motion, no WebGL) each beat
-     carries its own background: that is the static composition. */
-  .beat {
-    position: relative;
-    z-index: 1;
-    min-height: 100vh;
-    padding: 7.5rem 6vw 5rem;
-    background-color: var(--navy);
-    background-image:
-      linear-gradient(rgb(143 180 255 / 0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(143 180 255 / 0.07) 1px, transparent 1px);
-    background-size: 40px 40px;
-  }
-  .beat-prompt {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    overflow: hidden;
-    color: var(--ink);
-    background: var(--paper);
-  }
-  .is-live .beat {
-    background: none;
-  }
-  .beat-body {
-    position: relative;
-    max-width: 34rem;
-  }
-  /* Only as wide as the headline: the glyph mask follows this box. */
-  .beat-prompt .beat-body {
-    max-width: 42rem;
-  }
-
-  .prompt-field {
-    position: absolute;
-    inset: 0;
-    padding: 5rem 1rem;
-    font: 13px/2 var(--mono);
-    word-break: break-all;
-    opacity: 0.1;
-    user-select: none;
-  }
-  .is-live .prompt-field,
-  .is-live .cards-static,
-  .is-live .sheet-static {
-    display: none;
-  }
-
+  /* Shared type */
   .eyebrow {
     margin-bottom: 1.25rem;
     font: 500 0.75rem/1.2 var(--mono);
@@ -793,7 +890,7 @@ const skillGroups = [
   }
   .eyebrow span {
     margin-right: 0.5em;
-    color: var(--amber);
+    color: var(--hot);
   }
   h1 {
     margin-bottom: 1.75rem;
@@ -810,27 +907,13 @@ const skillGroups = [
     letter-spacing: -0.035em;
     text-wrap: balance;
   }
-  .lead {
-    max-width: 38rem;
-    font-size: clamp(1.125rem, 1.6vw, 1.45rem);
-    font-weight: 500;
-    line-height: 1.45;
-  }
-  .caret {
-    font-family: var(--mono);
-    color: var(--blue);
-  }
-  .meta {
-    margin-top: 1.25rem;
-    font: 0.8rem/1.5 var(--mono);
-    opacity: 0.75;
-  }
-  .beat:not(.beat-prompt) .beat-body > p:not(.eyebrow, .note) {
+  .work-copy p:not(.eyebrow),
+  .review-copy p:not(.eyebrow),
+  .ship-copy > p:not(.eyebrow) {
+    max-width: 34rem;
     font-size: 1.075rem;
     line-height: 1.6;
-    color: rgb(220 230 255 / 0.86);
   }
-
   .actions {
     display: flex;
     flex-wrap: wrap;
@@ -845,33 +928,101 @@ const skillGroups = [
     padding: 0.75rem 1.25rem;
     border-radius: 999px;
     font-weight: 600;
-    color: var(--paper);
-    background: var(--ink);
+    color: var(--cream);
+    background: var(--hot);
     transition: translate 0.2s;
   }
-  .beat-ship .btn {
-    color: var(--navy);
-    background: var(--amber);
+  :global(.dark) .btn {
+    color: #0c0c0c;
   }
-  .beat-ship .btn-ghost {
-    color: var(--pale);
+  .btn-ghost,
+  :global(.dark) .btn-ghost {
+    color: inherit;
     background: none;
-    box-shadow: inset 0 0 0 1px rgb(220 230 255 / 0.4);
-  }
-  .text-link {
-    font-size: 0.95rem;
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   @media (hover: hover) {
     .btn:hover {
       translate: 0 -2px;
     }
   }
+  .text-link,
+  .arrow-link {
+    font-size: 0.95rem;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .arrow-link {
+    display: inline-block;
+    margin-top: 1rem;
+    font-weight: 600;
+    color: var(--hot);
+  }
+  .arrow-link::after {
+    content: " \2192";
+  }
+
+  /* About me: the night sky. Dark in both themes. */
+  .about {
+    color: var(--cream);
+    background: var(--space);
+  }
+  .about :focus-visible {
+    outline-color: var(--orange);
+  }
+  .sky-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+    padding: 7rem var(--pad-r) 6rem var(--pad);
+    overflow: hidden;
+    background: radial-gradient(
+      120% 90% at 50% -20%,
+      #1e100a 0%,
+      #0f0806 45%,
+      var(--space) 100%
+    );
+  }
+  .sky {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.2s;
+  }
+  .sky-on .sky {
+    opacity: 1;
+  }
+  .about-body {
+    position: relative;
+    max-width: 42rem;
+  }
+  .lead {
+    max-width: 38rem;
+    font-size: clamp(1.125rem, 1.6vw, 1.45rem);
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .caret {
+    font-family: var(--mono);
+    color: var(--orange);
+  }
+  .meta {
+    margin-top: 1.25rem;
+    font: 0.8rem/1.5 var(--mono);
+    opacity: 0.75;
+  }
+  .about .btn {
+    color: #2a0f07;
+    background: var(--orange);
+  }
   .scroll-cue {
     position: absolute;
     bottom: 2rem;
-    left: 6vw;
+    left: var(--pad);
     font: 500 0.7rem/1 var(--mono);
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -880,213 +1031,661 @@ const skillGroups = [
   .scroll-cue::after {
     content: " \2193";
   }
+  /* Sunrise from the night sky into the page colour. */
+  .dawn {
+    height: 26vh;
+    background: linear-gradient(
+      var(--space),
+      var(--maroon) 38%,
+      #8a3418 62%,
+      #e9a77c 84%,
+      var(--color-light-bg)
+    );
+  }
+  :global(.dark) .dawn {
+    background: linear-gradient(
+      var(--space),
+      #1c0c07 55%,
+      var(--color-dark-bg)
+    );
+  }
 
-  .cards-static {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: 1rem;
-    max-width: 64rem;
-    margin-top: 3rem;
-  }
-  .cards-static pre {
-    overflow: hidden;
-    font: 0.72rem/1.25 var(--mono);
-    opacity: 0.75;
-  }
-  .cards-static .picked {
-    color: var(--amber);
-    opacity: 1;
-  }
-
-  .stats {
-    margin-top: 2rem;
-    border-top: 1px solid rgb(143 180 255 / 0.25);
-  }
-  .stats div {
-    display: grid;
-    grid-template-columns: 8.5rem 1fr;
-    align-items: baseline;
-    padding: 0.9rem 0;
-    border-bottom: 1px solid rgb(143 180 255 / 0.25);
-  }
-  .stats dt {
-    font: 0.72rem/1.3 var(--mono);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    opacity: 0.75;
-  }
-  .stats dd {
+  /* Work: the workstation photo, framed, and four agent windows. */
+  .work-stage {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.2rem 0.75rem;
+    flex-direction: column;
+    gap: 2.25rem;
+    padding: 6.5rem var(--pad-r) 3rem var(--pad);
   }
-  .was {
-    font: 0.85rem var(--mono);
-    text-decoration: line-through;
-    opacity: 0.6;
+  .work-copy {
+    display: grid;
+    gap: 0.5rem 4vw;
+    align-items: end;
   }
-  .now {
-    font: 600 clamp(1.5rem, 2.4vw, 2rem)/1 var(--mono);
-    letter-spacing: -0.02em;
-    color: var(--amber);
+  .work-copy h2 {
+    margin-bottom: 0;
   }
-  .note {
-    margin-top: 1rem;
-    font: 0.78rem/1.5 var(--mono);
-    opacity: 0.75;
+  .desk {
+    position: relative;
+    width: min(100%, calc((100svh - 19rem) * 1600 / 709));
   }
-  .live-only {
-    display: none;
+  .desk-photo {
+    position: relative;
   }
-  .is-live .live-only {
+  .desk-photo img {
     display: block;
-  }
-  .sheet-static {
     width: 100%;
-    max-width: 52rem;
-    margin-top: 2.5rem;
-    aspect-ratio: 1000 / 640;
+    height: auto;
+    border-radius: 3px;
+  }
+  .screen {
+    position: absolute;
+    border-radius: 2px;
+    background: linear-gradient(
+      rgb(255 155 69 / 0.34),
+      rgb(242 97 63 / 0.16)
+    );
+    box-shadow:
+      0 0 0 1px rgb(255 155 69 / 0.9),
+      0 0 30px 8px rgb(255 155 69 / 0.4);
+    mix-blend-mode: screen;
+    opacity: var(--on, 1);
+  }
+  .s1 {
+    left: 36.4%;
+    top: 43.9%;
+    width: 11.6%;
+    height: 14%;
+  }
+  .s2 {
+    left: 48.1%;
+    top: 38.4%;
+    width: 5%;
+    height: 19.7%;
+  }
+  .corner {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border: 0 solid var(--orange);
+  }
+  .corner.tl {
+    top: -9px;
+    left: -9px;
+    border-width: 2px 0 0 2px;
+  }
+  .corner.tr {
+    top: -9px;
+    right: -9px;
+    border-width: 2px 2px 0 0;
+  }
+  .corner.bl {
+    bottom: -9px;
+    left: -9px;
+    border-width: 0 0 2px 2px;
+  }
+  .corner.br {
+    bottom: -9px;
+    right: -9px;
+    border-width: 0 2px 2px 0;
+  }
+  .desk-label {
+    position: absolute;
+    bottom: calc(100% + 0.6rem);
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    font: 600 0.66rem/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--hot);
+  }
+  .desk-label span:last-child::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 0.5em;
+    border-radius: 50%;
+    background: var(--orange);
+    opacity: var(--on, 1);
   }
 
+  .agents {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-top: 1rem;
+  }
+  .win {
+    overflow: hidden;
+    border: 1px solid rgb(255 155 69 / 0.55);
+    border-radius: 8px;
+    color: var(--cream);
+    background: rgb(18 9 6 / 0.93);
+    box-shadow: 0 14px 40px rgb(0 0 0 / 0.4);
+    font: 9.5px/1.6 var(--mono);
+    translate: calc((1 - var(--t, 1)) * var(--dx, 0px))
+      calc((1 - var(--t, 1)) * var(--dy, 0px));
+    scale: calc(0.1 + 0.9 * var(--t, 1));
+    opacity: min(1, calc(var(--t, 1) * 4));
+  }
+  .win-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.45em 0.8em;
+    border-bottom: 1px solid rgb(255 155 69 / 0.3);
+    font-weight: 700;
+    color: var(--orange);
+    background: rgb(255 155 69 / 0.1);
+  }
+  .win-bar::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-right: 22px;
+    border-radius: 50%;
+    background: var(--ember);
+    box-shadow:
+      10px 0 var(--orange),
+      20px 0 rgb(244 231 225 / 0.5);
+  }
+  .win-bar i {
+    font-style: normal;
+    font-weight: 400;
+    color: rgb(244 231 225 / 0.55);
+  }
+  .win code {
+    display: block;
+    padding: 0.6em 0.8em 0.7em;
+    font: inherit;
+  }
+  .win code span {
+    display: block;
+    overflow: hidden;
+    white-space: pre;
+    text-overflow: ellipsis;
+    opacity: clamp(0, calc(var(--l, 1) * var(--n) - var(--j)), 1);
+  }
+  .win .dim {
+    color: rgb(244 231 225 / 0.62);
+  }
+  .win .ok {
+    color: var(--orange);
+  }
+  .win .warn {
+    color: var(--ember);
+  }
+  .ide-body {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .ide-files {
+    padding: 0.6em 0;
+    border-right: 1px solid rgb(255 155 69 / 0.22);
+    color: rgb(244 231 225 / 0.6);
+  }
+  .ide-files li {
+    padding: 0 0.8em;
+  }
+  .ide-files li:nth-child(even) {
+    padding-left: 1.6em;
+  }
+  .ide-files .on {
+    color: var(--cream);
+    background: rgb(255 155 69 / 0.18);
+  }
+  .ide code b {
+    display: inline-block;
+    width: 2.2em;
+    font-weight: 400;
+    color: rgb(244 231 225 / 0.35);
+  }
+  @media (max-width: 759px) {
+    .ide-files {
+      display: none;
+    }
+    .ide-body {
+      display: block;
+    }
+  }
+  @media (min-width: 760px) {
+    .work-copy {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+    }
+    .agents {
+      position: absolute;
+      inset: 0;
+      display: block;
+      margin: 0;
+    }
+    .agent {
+      position: absolute;
+      width: 30%;
+    }
+    .win {
+      font-size: clamp(9.5px, 0.85vw, 12px);
+    }
+    .a-claude {
+      top: 5%;
+      left: 2%;
+    }
+    .a-pi {
+      bottom: 6%;
+      left: 3%;
+      width: 27%;
+    }
+    .a-codex {
+      top: 5%;
+      right: 2%;
+    }
+    .a-anti {
+      bottom: 5%;
+      right: 2%;
+      width: 36%;
+    }
+  }
+
+  /* Review: the crew of Clawds and the report. */
+  .review-stage {
+    position: relative;
+    display: grid;
+    gap: 2rem 4vw;
+    align-content: center;
+    min-height: 100svh;
+    padding: 6rem var(--pad-r) 4rem var(--pad);
+    overflow: clip;
+  }
+  .review-copy {
+    position: relative;
+    z-index: 3;
+  }
+  .report-slot {
+    position: relative;
+    z-index: 1;
+  }
+  .crew {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .clawd {
+    position: absolute;
+    width: 48px;
+    height: 30px;
+  }
+  .clawd > span {
+    position: absolute;
+    inset: 0;
+  }
+  .clawd :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .clawd .step-b,
+  .clawd.step > span:first-child {
+    visibility: hidden;
+  }
+  .clawd.step .step-b {
+    visibility: visible;
+  }
+  /* The still frame: Clawd stands on the report's corner. */
+  .report-slot > .clawd {
+    left: -0.75rem;
+    bottom: -1.25rem;
+  }
+  .crew .clawd {
+    top: 0;
+    left: 0;
+  }
+  /* Props are added by story.ts, so they sit outside the scoped styles. */
+  .clawd :global(.prop) {
+    position: absolute;
+    transition: opacity 0.2s;
+  }
+  .clawd :global(.prop svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .clawd :global(.prop-0) {
+    left: 66%;
+    top: 40%;
+    width: 46%;
+  }
+  .clawd :global(.prop-1) {
+    left: 30%;
+    top: -60%;
+    width: 40%;
+  }
+  .clawd :global(.prop-2) {
+    left: 20%;
+    top: -58%;
+    width: 60%;
+  }
+  .clawd :global(.prop-1 path) {
+    stroke-dasharray: 7;
+    stroke-dashoffset: 7;
+    transition: stroke-dashoffset 0.25s;
+  }
+  .clawd.ticked :global(.prop-1 path) {
+    stroke-dashoffset: 0;
+  }
+  @media (max-width: 759px) {
+    /* Copy and report have to share one phone screen while it is pinned. */
+    .review-stage {
+      align-content: start;
+      gap: 1.25rem;
+      padding-top: 4.75rem;
+      padding-bottom: 2rem;
+    }
+    .review-copy h2 {
+      font-size: 1.75rem;
+    }
+    .review-copy p:not(.eyebrow) {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .report-doc {
+      margin: 0.6rem;
+      padding: 0.9rem 1rem 0.8rem;
+    }
+    .r-summary {
+      font-size: 0.8rem;
+    }
+    .report table {
+      font-size: 0.72rem;
+    }
+    .report td {
+      white-space: nowrap;
+    }
+  }
+  @media (min-width: 760px) {
+    .review-stage {
+      grid-template-columns: minmax(0, 24rem) minmax(0, 42rem);
+      align-items: center;
+    }
+    .clawd {
+      width: 64px;
+      height: 40px;
+    }
+  }
+
+  .report {
+    /* A plan page (condensed title, ruled table), in warm neutrals. */
+    --paper: #ece5e1;
+    --sheet: #fdfbfa;
+    --r-ink: #21140f;
+    --muted: #6d5a51;
+    --rule: #dccfc8;
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    color: var(--r-ink);
+    background: var(--paper);
+    box-shadow:
+      0 0 0 1px rgb(82 28 13 / 0.25),
+      0 24px 60px rgb(0 0 0 / 0.3);
+    font-family: system-ui, sans-serif;
+    transform-origin: 0 100%;
+    opacity: min(1, calc(var(--rt, 1) * 3));
+    scale: calc(0.05 + 0.95 * var(--rt, 1));
+  }
+  .report-bar {
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid var(--rule);
+    font: 500 0.72rem/1 var(--mono);
+    color: var(--muted);
+    background: #e3d9d3;
+  }
+  .report-bar::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    margin-right: 38px;
+    border-radius: 50%;
+    background: #c9b9b0;
+    box-shadow:
+      14px 0 #c9b9b0,
+      28px 0 #c9b9b0;
+  }
+  .report-doc {
+    margin: 0.8rem;
+    padding: 1.1rem 1.3rem 1rem;
+    border: 2px solid var(--r-ink);
+    background: var(--sheet);
+  }
+  .r-eyebrow {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .report h3 {
+    margin: 0.35rem 0 0.6rem;
+    font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed",
+      "Arial Narrow", sans-serif;
+    font-size: clamp(1.25rem, 2vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .r-summary {
+    max-width: 36rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: #3b2a23;
+  }
+  .report table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .report th {
+    padding: 0.4rem 0.5rem 0.4rem 0;
+    border-bottom: 2px solid var(--r-ink);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .report td {
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .report td:nth-child(2) {
+    color: var(--muted);
+  }
+  .report td:nth-child(3) {
+    font-weight: 700;
+  }
+  .tag {
+    padding: 0.15rem 0.45rem;
+    border-radius: 3px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rust);
+    background: #fbe2d3;
+  }
+  .r-note {
+    margin-top: 0.75rem;
+    font: 0.72rem/1.4 var(--mono);
+    color: var(--muted);
+  }
+  .stamp {
+    position: absolute;
+    right: 1.4rem;
+    bottom: 0.7rem;
+    padding: 0.35rem 0.8rem;
+    border: 3px solid currentColor;
+    border-radius: 6px;
+    color: var(--ember);
+    font: 800 clamp(1rem, 1.7vw, 1.4rem)/1 var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    mix-blend-mode: multiply;
+    rotate: -9deg;
+    opacity: var(--st, 1);
+    scale: calc(1 + 2.2 * (1 - var(--st, 1)));
+  }
+
+  /* Ship: copy, calls to action and the group shot. */
+  .ship {
+    display: grid;
+    gap: 3.5rem 4vw;
+    align-items: center;
+    padding: 7rem var(--pad-r) 7rem var(--pad);
+  }
   .case-link {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: end;
     gap: 0.25rem 1rem;
+    max-width: 34rem;
     margin-top: 2.5rem;
     padding: 1.1rem 1.25rem;
-    border: 1px solid rgb(143 180 255 / 0.3);
+    border: 1px solid var(--line);
     border-radius: 12px;
     transition: border-color 0.2s;
   }
   .case-link:hover {
-    border-color: var(--amber);
+    border-color: var(--hot);
   }
   .case-link .eyebrow {
     grid-column: 1 / -1;
     margin: 0;
-    color: var(--amber);
+    color: var(--hot);
   }
   .case-title {
     font-size: 1.1rem;
     font-weight: 600;
   }
-
-  .story-fade {
-    height: 30vh;
-    background: linear-gradient(#0a1838, var(--color-light-bg));
+  .group {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-inline: 1.5rem;
   }
-  :global(.dark) .story-fade {
-    background: linear-gradient(#0a1838, var(--color-dark-bg));
+  .member {
+    position: relative;
+    z-index: var(--i);
+    margin-inline: -1.4rem;
   }
-
-  /* With motion, the story gets its scroll length and the copy holds while
-     its beat plays. story-scene.ts times the WebGL beats to these heights. */
-  @media (prefers-reduced-motion: no-preference) {
-    .beat-direct {
-      min-height: 160vh;
-      padding-top: 45vh;
-    }
-    .beat-engineer {
-      min-height: 190vh;
-    }
-    .beat-ship {
-      min-height: 150vh;
-    }
-    .beat-direct .beat-body,
-    .beat-engineer .beat-body,
-    .beat-ship .beat-body {
-      position: sticky;
-      top: 16vh;
-    }
-    /* Pale copy enters while the scene is still turning dark: fade it in. */
-    @supports (animation-timeline: view()) {
-      .is-live .beat-direct .beat-body {
-        animation: beat-in linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 70%;
-      }
-    }
+  .member:nth-child(3) {
+    z-index: 6;
   }
-  @keyframes beat-in {
-    from {
-      opacity: 0;
-    }
+  .member :global(img) {
+    display: block;
+    width: auto;
+    height: var(--h);
+    max-width: none;
   }
-
-  @media (min-width: 760px) {
-    .beat-engineer {
-      display: grid;
-      grid-template-columns: minmax(0, min(30rem, 32vw)) minmax(0, 1fr);
-      gap: 4vw;
-      align-items: start;
-    }
-    .beat-engineer .sheet-static {
-      margin-top: 0;
+  .placeholder {
+    display: grid;
+    place-items: end center;
+    width: calc(var(--h) * 0.5);
+    height: var(--h);
+  }
+  .placeholder svg {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    fill: color-mix(in srgb, var(--hot) 8%, transparent);
+    stroke: var(--hot);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+    vector-effect: non-scaling-stroke;
+  }
+  .placeholder span {
+    grid-area: 1 / 1;
+    margin-bottom: 1rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 3px;
+    font: 600 0.62rem/1 var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--hot);
+    background: var(--color-light-bg);
+  }
+  :global(.dark) .placeholder span {
+    background: var(--color-dark-bg);
+  }
+  @media (min-width: 960px) {
+    .ship {
+      grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
     }
   }
   @media (max-width: 759px) {
-    .beat {
-      padding-inline: 1.25rem;
+    .story {
+      --pad: 1.25rem;
+      --pad-r: 1.75rem;
     }
-    .story-rail {
-      right: 2px;
-      scale: 0.5;
+    .member {
+      margin-inline: -1rem;
     }
-    .rail-label {
-      display: none;
+    .member :global(img),
+    .placeholder {
+      height: calc(var(--h) * 0.62);
     }
-    .beat-direct {
-      padding-top: 35vh;
+    .placeholder {
+      width: calc(var(--h) * 0.31);
     }
-    .beat-direct .beat-body,
-    .beat-ship .beat-body {
-      top: 11vh;
+  }
+
+  /* With motion the Work and Review stages pin while their scene plays;
+     story.ts drives them from scroll. The still frames above are the CSS
+     defaults, so reduced motion and no JS get the finished scene. */
+  @media (prefers-reduced-motion: no-preference) {
+    @media (min-width: 760px) {
+      .is-live .work {
+        height: 230vh;
+      }
+      .is-live .work-stage {
+        position: sticky;
+        top: 0;
+        height: 100svh;
+      }
     }
-    /* The blueprint sits low on a phone; this copy scrolls past above it. */
-    .beat-engineer .beat-body {
-      position: relative;
-      top: auto;
+    .is-live .review {
+      height: 460vh;
     }
-    /* On a phone the copy shares the screen with the scene: give it a panel. */
-    .is-live .beat:not(.beat-prompt) .beat-body {
-      margin-inline: -0.5rem;
-      padding: 1.25rem;
-      border-radius: 14px;
-      background: rgb(10 24 56 / 0.82);
-      backdrop-filter: blur(8px);
+    .is-live .review-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      .member {
+        animation: member-in linear both;
+        animation-timeline: view();
+        animation-range: entry calc(var(--i) * 10%) entry
+          calc(70% + var(--i) * 10%);
+      }
+    }
+  }
+  @keyframes member-in {
+    from {
+      opacity: 0;
+      translate: 0 2.5rem;
     }
   }
 </style>
 
 <script>
-  import { paintStaticSheet } from "@/scripts/story-data";
+  import { initStory } from "@/scripts/story";
 
-  const root = document.getElementById("story");
-  const direct = document.getElementById("direct");
-  const header = document.querySelector("header");
-  if (root && direct) {
-    // Over the navy part of the story the header uses its dark styling.
-    const syncHeader = () => {
-      const y = header?.offsetHeight ?? 64;
-      header?.classList.toggle(
-        "dark",
-        direct.getBoundingClientRect().top < y &&
-          root.getBoundingClientRect().bottom > y,
-      );
-    };
-    addEventListener("scroll", syncHeader, { passive: true });
-    syncHeader();
-
-    const sheet = root.querySelector<HTMLCanvasElement>(".sheet-static");
-    if (sheet) paintStaticSheet(sheet);
-
-    // three.js loads only here, and never for reduced motion.
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      import("@/scripts/story-scene")
-        .then(({ startStory }) => startStory(root))
-        .catch(() => {}); // the static composition stays
-    }
-  }
+  const story = document.getElementById("story");
+  if (story) initStory(story);
 </script>
