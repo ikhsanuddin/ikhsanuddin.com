@@ -472,7 +472,7 @@ const skillGroups = [
           Experience
         </h2>
 
-        <div class="space-y-16">
+        <div class="relative space-y-16" data-trail>
           {
             experiences.map((exp) => (
               <div class="relative pl-8 border-l-2 border-light-secondary/30 dark:border-dark-secondary/30">
@@ -499,6 +499,12 @@ const skillGroups = [
           }
         </div>
       </div>
+      <script>
+        import { startTrail } from "@/scripts/clawd-trail";
+        const line = document.querySelector<HTMLElement>("[data-trail]");
+        // Decoration only: reduced motion keeps the plain line and dot.
+        if (line && !matchMedia("(prefers-reduced-motion: reduce)").matches) startTrail(line);
+      </script>
     </section>
 
     <!-- Skills Section -->
