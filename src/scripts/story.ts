@@ -1,6 +1,6 @@
-// Homepage story: the side rail, the Work agents and the Review crew, all
-// driven from scroll in one rAF loop. The sky lives in sky.ts.
-import { startSky } from "./sky";
+// Homepage story: the side rail, the Work funnel and the Review crew, all
+// driven from scroll in one rAF loop. The sky and its stars live in sky.ts.
+import { startSky, type Funnel } from "./sky";
 import type { Pose } from "./review-crew";
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -14,18 +14,28 @@ export function initStory(root: HTMLElement) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wide = matchMedia("(min-width: 760px)");
   const header = document.querySelector("header");
-  const [about, work, review] = root.querySelectorAll<HTMLElement>(":scope > section");
-  const sections = [...root.querySelectorAll<HTMLElement>(":scope > section")];
+  const sections = [...root.querySelectorAll<HTMLElement>("section")];
+  const [about, work, review] = sections;
   const rail = root.querySelector<HTMLElement>(".rail")!;
   const links = [...rail.querySelectorAll("a")];
-  const skyBox = about.querySelector<HTMLElement>(".sky-box")!;
+  const sky = root.querySelector<HTMLCanvasElement>(".sky")!;
 
+  let setFunnel: ((f: Funnel) => void) | null = null;
   try {
-    if (startSky(skyBox.querySelector("canvas")!, about.querySelector(".about-body")!, still))
-      root.classList.add("sky-on");
+    setFunnel = startSky(sky, about.querySelector(".about-body")!, still);
+    if (setFunnel) root.classList.add("sky-on");
   } catch {
     // no sky: the gradient stays
   }
+  // The portrait's mask image loads once Work is a screen away.
+  new IntersectionObserver(
+    ([e], io) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      work.classList.add("face-on");
+    },
+    { rootMargin: "100% 0px" },
+  ).observe(work);
 
   // Rail: the dot sits on stop i when section i reaches the scroll padding.
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
@@ -41,10 +51,14 @@ export function initStory(root: HTMLElement) {
       links[i].setAttribute("aria-current", "true");
       current = i;
     }
-    const skyBottom = skyBox.getBoundingClientRect().bottom;
-    rail.classList.toggle("on-sky", skyBottom > innerHeight / 2);
-    header?.classList.toggle("dark", skyBottom > (header?.offsetHeight ?? 64));
+    // Night is About, plus Work until the funnel floods it with the page colour.
+    const a = about.getBoundingClientRect().bottom;
+    const w = work.getBoundingClientRect().bottom;
+    const night = (y: number) => a > y || (!still && !!setFunnel && flood < 0.5 && w > y);
+    rail.classList.toggle("on-sky", night(innerHeight / 2));
+    header?.classList.toggle("dark", night(header?.offsetHeight ?? 64));
   };
+  let flood = 1;
 
   // Review crew: 3D Clawds in one canvas, loaded once Review is a screen away.
   const stage = review.querySelector<HTMLElement>(".review-stage")!;
@@ -89,27 +103,40 @@ export function initStory(root: HTMLElement) {
     return;
   }
 
-  // Work: the monitors light up, then each agent window flies out of one.
-  const screens = [...work.querySelectorAll<HTMLElement>(".screen")];
-  const agents = [...work.querySelectorAll<HTMLElement>(".agent")];
+  // Work: from the moment it enters, a V of light rises and sucks the stars in
+  // (About scrolls away meanwhile), floods the screen, and the stars fly back
+  // out to draw the portrait and the four cards. The real ones fade in under
+  // them and the cards fan out. All of it is a function of scroll.
+  const targets = [...work.querySelectorAll<HTMLElement>(".term"), work.querySelector<HTMLElement>(".face")!];
   const updateWork = () => {
-    const vh = innerHeight;
     const r = work.getBoundingClientRect();
-    const p = clamp(-r.top / (r.height - vh));
-    const pinned = wide.matches;
-    const on = pinned ? p / 0.1 : (vh * 0.85 - screens[0].getBoundingClientRect().top) / (vh * 0.3);
-    work.style.setProperty("--on", clamp(on).toFixed(3));
-    agents.forEach((a, i) => {
-      const slot = a.getBoundingClientRect(); // the window inside moves, the slot does not
-      const s = screens[Number(a.dataset.from)].getBoundingClientRect();
-      const t = pinned ? (p - 0.1 - i * 0.12) / 0.22 : (vh - slot.top) / (vh * 0.35) - (i % 2) * 0.3;
-      const l = pinned ? (p - 0.24 - i * 0.12) / 0.26 : (vh * 0.8 - slot.top) / (vh * 0.3) - (i % 2) * 0.3;
-      a.style.setProperty("--dx", `${s.left + s.width / 2 - slot.left - slot.width / 2}px`);
-      a.style.setProperty("--dy", `${s.top + s.height / 2 - slot.top - slot.height / 2}px`);
-      a.style.setProperty("--t", smooth(clamp(t)).toFixed(3));
-      a.style.setProperty("--l", clamp(l).toFixed(3));
+    const p = clamp((innerHeight - r.top) / r.height);
+    const k = (from: number, span: number) => clamp((p - from) / span);
+    flood = smooth(k(0.3, 0.12));
+    const cards = smooth(k(0.6, 0.06));
+    const vars = { show: smooth(k(0.44, 0.1)), cards, ink: smooth(k(0.63, 0.07)), fan: smooth(k(0.68, 0.14)) };
+    for (const [name, v] of Object.entries(vars)) work.style.setProperty(`--${name}`, v.toFixed(3));
+    if (!setFunnel) return;
+    const c = sky.getBoundingClientRect();
+    setFunnel({
+      rise: smooth(k(0, 0.22)),
+      suck: k(0.04, 0.3),
+      flood,
+      build: k(0.4, 0.22),
+      cards,
+      rects: targets.flatMap((t) => {
+        const b = t.getBoundingClientRect();
+        return [b.left - c.left, b.top - c.top, b.width, b.height];
+      }),
     });
   };
+  // A keyboard user tabbing into Work lands on the finished scene.
+  work.addEventListener("focusin", (e) => {
+    if (!(e.target as HTMLElement).matches(":focus-visible")) return;
+    const r = work.getBoundingClientRect();
+    if ((innerHeight - r.top) / r.height < 0.84)
+      scrollTo({ top: scrollY + r.top - innerHeight + 0.84 * r.height, behavior: "instant" });
+  });
 
   // Review: one Clawd drops in, splits into the clones, they scurry around with props,
   // merge back, the report opens and gets stamped, Clawd waves and runs off. Positions are
@@ -213,8 +240,8 @@ export function initStory(root: HTMLElement) {
   let reviewOn = false;
   const frame = (now: number) => {
     raf = 0;
-    updateRail();
     updateWork();
+    updateRail();
     updateReview(now);
     if (reviewOn) kick(); // the crew keeps scurrying while it is on screen
   };

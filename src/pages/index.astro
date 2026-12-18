@@ -1,26 +1,64 @@
 ---
 import Base from "@/layouts/Base.astro";
 import Icon from "@/components/icons/Icon.astro";
-import day from "@/data/claude-day.json";
-import { Image } from "astro:assets";
-import workstation from "@/assets/workstation.png";
+import { Image, getImage } from "astro:assets";
+import faceMask from "@/assets/face-ascii.png";
+import sharp from "sharp";
 
-// The /claude replay's time-lapse: quiet stretches over 12 minutes are cut.
-const toMin = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
+// Ikhsan's ASCII portrait is an alpha mask (glyphs opaque, paper clear), filled
+// with the palette through CSS mask-image. A 640px palette PNG keeps the alpha at
+// about 100 KB; webp spends 400 KB+ on it because sharp keeps webp alpha lossless.
+const face = await getImage({ src: faceMask, width: 640, format: "png", quality: 5 });
+// The same mask as a 40 x 52 grid of glyph density for sky.ts, which sends the
+// About stars to the face: one base-36 digit a cell.
+const faceGrid = await sharp("src/assets/face-ascii.png")
+  .extractChannel("alpha")
+  .resize(40, 52, { fit: "fill" })
+  .raw()
+  .toBuffer()
+  .then((b) => `40,${[...b].map((v) => Math.round((v / 255) * 35).toString(36)).join("")}`);
+
+// Block letters with the double-line shadow terminals draw (figlet's ANSI
+// Shadow): a filled pixel is a full block, the empty cells right of and below
+// it get the box-drawing edge that matches their filled neighbours.
+const shadow = (rows: string[]) =>
+  rows
+    .map((row, r) =>
+      [...row.padEnd(Math.max(...rows.map((x) => x.length)), ".")]
+        .map((ch, c) => {
+          if (ch === "#") return "\u2588";
+          const f = (y: number, x: number) => rows[y]?.[x] === "#";
+          const [l, u, ul] = [f(r, c - 1), f(r - 1, c), f(r - 1, c - 1)];
+          if (l) return u ? "\u2554" : ul ? "\u2551" : "\u2557";
+          if (u) return ul ? "\u2550" : "\u255a";
+          return ul ? "\u255d" : " ";
+        })
+        .join(""),
+    )
+    .join("\n");
+const font: Record<string, string[]> = {
+  C: [".######.", "##......", "##......", "##......", ".######."],
+  L: ["##......", "##......", "##......", "##......", "#######."],
+  A: [".#####..", "##...##.", "#######.", "##...##.", "##...##."],
+  U: ["##....##.", "##....##.", "##....##.", "##....##.", ".######.."],
+  D: ["######..", "##...##.", "##...##.", "##...##.", "######.."],
+  E: ["#######.", "##......", "#####...", "##......", "#######."],
+  O: [".######..", "##....##.", "##....##.", "##....##.", ".######.."],
 };
-const dayTimes = [
-  ...new Set(day.agents.flatMap((a) => a.lines.map((l) => toMin(l.t)))),
-].sort((a, b) => a - b);
-const dayPos = new Map<number, number>();
-dayTimes.reduce((x, t, i) => {
-  const next = i ? x + Math.min(t - dayTimes[i - 1], 12) : 0;
-  dayPos.set(t, next);
-  return next;
-}, 0);
-const daySpan = dayPos.get(dayTimes.at(-1)!)!;
-const dayX = (t: string) => (dayPos.get(toMin(t))! / daySpan) * 100;
+const word = (w: string) =>
+  shadow([...[0, 1, 2, 3, 4].map((r) => [...w].map((ch) => font[ch][r]).join("")), ""]);
+const claudeLogo = `${word("CLAUDE")}\n${word("CODE")}`;
+// pi's logo, two characters per pixel so the pixels come out square.
+const piLogo = shadow(
+  ["######..", "######..", "##..##..", "##..##..", "####..##", "####..##", "##....##", "##....##", ""].map(
+    (r) => r.replace(/./g, "$&$&") + ".",
+  ),
+);
+const antiLogo = [".....##.....", "....####....", "...######...", "...##..##...", "..##....##..", "..##....##..", ".##......##.", "##........##"]
+  .map((r) => r.replace(/#/g, "\u2588\u2588").replace(/\./g, "  "))
+  .join("\n");
+// Codex's knot: six interlocked loops, drawn in dots by an SVG mask.
+const knot = ["#d9dee4", "#b4bec9", "#8d9aab", "#6c7b8f", "#7f8da0", "#c3cad3"];
 
 // Ship group shot. Ikhsan drops transparent PNGs into src/assets/ship/; until a
 // file exists its slot renders a labelled placeholder.
@@ -213,7 +251,7 @@ const skillGroups = [
     class="min-h-screen bg-light-bg dark:bg-dark-bg text-light-accent dark:text-white"
   >
     <!-- Scroll story: About me, Work, Review, Ship. All copy is real HTML in
-         reading order; story.ts adds the sky, the agents and the Review crew. -->
+         reading order; story.ts adds the sky, the funnel and the Review crew. -->
     <div id="story" class="story">
       <div class="rail-wrap">
         <nav class="rail" aria-label="Story sections">
@@ -232,9 +270,14 @@ const skillGroups = [
         </nav>
       </div>
 
-      <section id="about" class="about" tabindex="-1" aria-labelledby="about-title">
-        <div class="sky-box">
-          <canvas class="sky" aria-hidden="true"></canvas>
+      <!-- About and Work share one sky: the canvas stays pinned behind both,
+           and in Work the funnel turns its stars into the portrait and cards. -->
+      <div class="night">
+        <div class="sky-wrap" aria-hidden="true">
+          <canvas class="sky" data-face={faceGrid}></canvas>
+        </div>
+
+        <section id="about" class="about" tabindex="-1" aria-labelledby="about-title">
           <div class="about-body">
             <p class="eyebrow">Senior Software Engineer</p>
             <h1 id="about-title">Ikhsanuddin Syamsuri</h1>
@@ -261,18 +304,13 @@ const skillGroups = [
             </div>
           </div>
           <p class="scroll-cue" aria-hidden="true">Scroll</p>
-        </div>
-        <div class="dawn" aria-hidden="true"></div>
-      </section>
+        </section>
 
-      <section id="work" class="work" tabindex="-1" aria-labelledby="work-title">
-        <div class="work-stage">
-          <div class="work-copy">
-            <div>
+        <section id="work" class="work" tabindex="-1" aria-labelledby="work-title">
+          <div class="work-stage">
+            <div class="work-copy">
               <p class="eyebrow"><span>02</span> Work</p>
               <h2 id="work-title">I build with four AI agents at my desk.</h2>
-            </div>
-            <div>
               <p>
                 I run Claude Code, pi, Codex and Antigravity in parallel on my
                 own workstation. They draft code and explore designs. I direct
@@ -280,88 +318,87 @@ const skillGroups = [
               </p>
               <a class="arrow-link" href="/claude">Watch a real workday</a>
             </div>
-          </div>
 
-          <div class="desk">
-            <div class="desk-photo">
-              <Image
-                src={workstation}
-                alt="A render of my workstation: two monitors on a long desk, a pegboard and shelves under pink and green lights, and me at the keyboard."
-                widths={[800, 1600]}
-                sizes="(min-width: 760px) 80vw, 100vw"
-              />
-              <span class="screen s1" aria-hidden="true"></span>
-              <span class="screen s2" aria-hidden="true"></span>
-              <span class="corner tl" aria-hidden="true"></span>
-              <span class="corner tr" aria-hidden="true"></span>
-              <span class="corner bl" aria-hidden="true"></span>
-              <span class="corner br" aria-hidden="true"></span>
-              <p class="desk-label" aria-hidden="true">
-                <span>Workstation</span><span>4 agents</span>
-              </p>
-            </div>
+            <div class="scene">
+              <div
+                class="face"
+                role="img"
+                aria-label="ASCII art portrait of Ikhsanuddin Syamsuri, smiling"
+                style={`--face: url("${face.src}")`}
+              >
+              </div>
 
-            <div class="agents" aria-hidden="true">
-              <div class="agent a-claude" data-from="0" style="--n: 5">
-                <div class="win">
-                  <p class="win-bar">Claude Code <i>~/site</i></p>
-                  <code>
-                    <span style="--j: 0">&gt; make the hero sky turn clockwise</span>
-                    <span style="--j: 1" class="dim">● Read src/scripts/sky.ts</span>
-                    <span style="--j: 2" class="dim">● Update sky.ts (+12 -4)</span>
-                    <span style="--j: 3" class="dim">● Bash npm run build</span>
-                    <span style="--j: 4" class="ok">  ✓ built in 6.2s</span>
-                  </code>
-                </div>
-              </div>
-              <div class="agent a-pi" data-from="0" style="--n: 4">
-                <div class="win">
-                  <p class="win-bar">pi <i>~/site</i></p>
-                  <code>
-                    <span style="--j: 0">&gt; tab through the rail links</span>
-                    <span style="--j: 1" class="dim">  About me, Work, Review, Ship</span>
-                    <span style="--j: 2" class="dim">  aria-current follows scroll</span>
-                    <span style="--j: 3" class="ok">  ✓ 4 of 4 stops reachable</span>
-                  </code>
-                </div>
-              </div>
-              <div class="agent a-codex" data-from="1" style="--n: 5">
-                <div class="win">
-                  <p class="win-bar">Codex <i>~/site</i></p>
-                  <code>
-                    <span style="--j: 0">&gt; review the diff for layout shift</span>
-                    <span style="--j: 1" class="dim">  6 files changed</span>
-                    <span style="--j: 2" class="warn">  ! img has no width or height</span>
-                    <span style="--j: 3" class="dim">  patch: width="1600" height="709"</span>
-                    <span style="--j: 4" class="ok">  ✓ CLS 0.00 after the patch</span>
-                  </code>
-                </div>
-              </div>
-              <div class="agent a-anti" data-from="1" style="--n: 5">
-                <div class="win ide">
-                  <p class="win-bar">Antigravity <i>sky.ts</i></p>
-                  <div class="ide-body">
-                    <ul class="ide-files">
-                      <li>pages/</li>
-                      <li>index.astro</li>
-                      <li>scripts/</li>
-                      <li class="on">sky.ts</li>
-                      <li>story.ts</li>
-                    </ul>
-                    <code>
-                      <span style="--j: 0"><b>14</b> const omega = 0.016;</span>
-                      <span style="--j: 1"><b>15</b> const pivot = [w / 2, -0.2 * h];</span>
-                      <span style="--j: 2" class="dim"><b>16</b> // enter right, leave left</span>
-                      <span style="--j: 3"><b>17</b> th = (th0 + omega * t) % PI;</span>
-                      <span style="--j: 4" class="ok">Agent: trying 3 layouts for Work</span>
-                    </code>
+              <div class="hand">
+                <article class="term t-claude" tabindex="0" aria-label="Claude Code welcome screen" style="--i: 0">
+                  <p class="t-chrome" aria-hidden="true"><span></span></p>
+                  <div class="t-body">
+                    <p class="cc-welcome"><span aria-hidden="true">✻</span> Welcome to <b>Claude Code</b>!</p>
+                    <pre class="cc-logo" aria-hidden="true">{claudeLogo}</pre>
+                    <p class="cc-status">Login successful. Press <b>Enter</b> to continue</p>
                   </div>
-                </div>
+                </article>
+                <article class="term t-anti" tabindex="0" aria-label="Antigravity CLI welcome screen" style="--i: 1">
+                  <p class="ag-menu" aria-hidden="true">File Edit View Search Terminal Help</p>
+                  <div class="t-body">
+                    <div class="ag-head">
+                      <pre class="ag-logo" aria-hidden="true">{antiLogo}</pre>
+                      <p>
+                        <b>Antigravity CLI 1.5.1</b><br />Gemini 4 Argon (Medium)<br />~/code/ikhsanuddin.com
+                      </p>
+                    </div>
+                    <p class="ag-prompt">&gt;</p>
+                    <p class="ag-title">Available Agents</p>
+                    <p>{"> "}<span class="ag-dot">●</span>{" "}<span class="ag-name">default</span>{"  Default agent"}</p>
+                    <p>{"  "}<span class="ag-name">orbit</span>{"  Multi-agent code orchestrator: generate → review → test → refine."}</p>
+                    <p class="ag-keys"><b>Keyboard:</b>{" ↑/↓ Navigate  enter Select  esc Go Back"}</p>
+                    <p class="ag-model">Gemini 4 Argon · medium</p>
+                  </div>
+                </article>
+                <article class="term t-codex" tabindex="0" aria-label="OpenAI Codex welcome screen" style="--i: 2">
+                  <div class="t-body">
+                    <p>
+                      <span class="cx-blue">&gt;_</span> <b>OpenAI Codex</b> <span class="mute">(v0.159.2)</span><br /><span class="mute cx-path">~/code/ikhsanuddin.com</span>
+                    </p>
+                    <p class="cx-blue">Forty-two is an answer. What’s the question?</p>
+                    <svg class="cx-knot" viewBox="-58 -58 116 116" aria-hidden="true">
+                      <defs>
+                        <pattern id="cx-dot" width="3" height="3" patternUnits="userSpaceOnUse">
+                          <circle cx="1.5" cy="1.5" r="1.1" fill="#fff"></circle>
+                        </pattern>
+                        <mask id="cx-mask" maskUnits="userSpaceOnUse" x="-58" y="-58" width="116" height="116">
+                          <rect x="-58" y="-58" width="116" height="116" fill="url(#cx-dot)"></rect>
+                        </mask>
+                      </defs>
+                      <g mask="url(#cx-mask)" fill="none">
+                        {
+                          knot.map((color, k) => (
+                            <g transform={`rotate(${k * 60})`}>
+                              <rect x="-26" y="-42" width="56" height="28" rx="14" stroke="#0c0c0c" stroke-width="11" />
+                              <rect x="-26" y="-42" width="56" height="28" rx="14" stroke={color} stroke-width="6" />
+                            </g>
+                          ))
+                        }
+                      </g>
+                    </svg>
+                    <p class="cx-input"><span class="cx-caret">›</span> <span class="cx-cursor">A</span>sk Codex to do anything</p>
+                    <p class="cx-foot">
+                      <span class="cx-model">GPT-6-Sol max</span> · <span class="cx-where">~/code/ikhsanuddin.com</span><br /><b>←</b> for agents · <b>?</b> for shortcuts
+                    </p>
+                  </div>
+                </article>
+                <article class="term t-pi" tabindex="0" aria-label="pi welcome screen" style="--i: 3">
+                  <div class="t-body">
+                    <pre class="pi-logo" aria-hidden="true">{piLogo}</pre>
+                    <p class="pi-line">
+                      There are many agent harnesses,<br />but this one is <b>yours</b>.
+                    </p>
+                  </div>
+                </article>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section id="review" class="review" tabindex="-1" aria-labelledby="review-title">
         <div class="review-stage">
@@ -457,62 +494,6 @@ const skillGroups = [
         </div>
       </section>
     </div>
-
-    <!-- Claude Section -->
-    <section id="section-claude" class="py-20 px-6">
-      <div class="max-w-6xl mx-auto">
-        <h2 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-12">
-          A workday with Claude Code
-        </h2>
-        <a
-          href="/claude/"
-          class="group block p-6 sm:p-8 rounded-2xl border border-light-accent/10 dark:border-white/10 bg-light-accent/5 dark:bg-white/5 hover:bg-light-accent/10 dark:hover:bg-white/10 transition-colors"
-        >
-          <div class="day-chart space-y-2.5" aria-hidden="true">
-            {
-              day.agents.map((a) => (
-                <div class="relative h-2">
-                  <span
-                    class="absolute top-1/2 h-px bg-light-accent/20 dark:bg-white/20"
-                    style={`left: ${dayX(a.lines[0].t)}%; width: ${dayX(a.lines.at(-1)!.t) - dayX(a.lines[0].t)}%`}
-                  />
-                  {a.lines.map((l) => (
-                    <span
-                      class={`absolute top-0 size-2 -translate-x-1/2 rounded-full ${
-                        l.kind === "merge" || l.kind === "pr"
-                          ? "bg-light-secondary dark:bg-dark-accent scale-150"
-                          : "bg-light-accent/60 dark:bg-white/60"
-                      }`}
-                      style={`left: ${dayX(l.t)}%`}
-                    />
-                  ))}
-                </div>
-              ))
-            }
-          </div>
-          <div class="mt-10 flex flex-wrap items-end justify-between gap-8">
-            <dl class="flex gap-8 sm:gap-12">
-              {
-                [
-                  [day.totals.sessions, "sessions"],
-                  [day.totals.commits, "commits"],
-                  [day.totals.prsMerged, "PRs merged"],
-                ].map(([n, label]) => (
-                  <div class="flex flex-col-reverse">
-                    <dt class="text-sm text-light-accent/70 dark:text-gray-400">{label}</dt>
-                    <dd class="text-3xl sm:text-4xl font-bold tabular-nums">{n}</dd>
-                  </div>
-                ))
-              }
-            </dl>
-            <span class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold text-white bg-gradient-to-r from-light-secondary to-light-accent dark:from-dark-secondary dark:to-dark-accent">
-              Watch the replay
-              <span class="transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
-            </span>
-          </div>
-        </a>
-      </div>
-    </section>
 
     <!-- Summary Section -->
     <section id="section-summary" class="min-h-screen flex items-center py-20 px-6">
@@ -731,25 +712,16 @@ const skillGroups = [
       </div>
     </section>
   </main>
+  <noscript>
+    <style is:inline>
+      .face::after {
+        mask-image: var(--face);
+      }
+    </style>
+  </noscript>
 </Base>
 
 <style>
-  /* The day draws itself left to right as the chart scrolls into view. */
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .day-chart {
-        animation: day-reveal linear both;
-        animation-timeline: view();
-        animation-range: entry 20% cover 45%;
-      }
-    }
-  }
-  @keyframes day-reveal {
-    from {
-      clip-path: inset(0 100% 0 0);
-    }
-  }
-
   /* ------------------------------------------------------- scroll story */
   .story {
     --cream: #f4e7e1;
@@ -774,7 +746,7 @@ const skillGroups = [
     --hot: var(--ember);
     --line: rgb(244 231 225 / 0.18);
   }
-  .story > section:focus {
+  .story section:focus {
     outline: none;
   }
   @media (min-width: 760px) {
@@ -963,22 +935,18 @@ const skillGroups = [
     content: " \2192";
   }
 
-  /* About me: the night sky. Dark in both themes. */
-  .about {
-    color: var(--cream);
-    background: var(--space);
-  }
-  .about :focus-visible {
-    outline-color: var(--orange);
-  }
-  .sky-box {
+  /* About me and Work share a sticky night sky. About stays dark in both
+     themes; in Work the funnel floods it with the page colour. */
+  .night {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: 100svh;
-    padding: 7rem var(--pad-r) 6rem var(--pad);
-    overflow: hidden;
+    isolation: isolate;
+  }
+  .sky-wrap {
+    position: sticky;
+    top: 0;
+    z-index: -1;
+    height: 100lvh;
+    margin-bottom: -100lvh;
     background: radial-gradient(
       120% 90% at 50% -20%,
       #1e100a 0%,
@@ -997,8 +965,19 @@ const skillGroups = [
   .sky-on .sky {
     opacity: 1;
   }
-  .about-body {
+  .about {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+    padding: 7rem var(--pad-r) 6rem var(--pad);
+    color: var(--cream);
+  }
+  .about :focus-visible {
+    outline-color: var(--orange);
+  }
+  .about-body {
     max-width: 42rem;
   }
   .lead {
@@ -1032,260 +1011,356 @@ const skillGroups = [
   .scroll-cue::after {
     content: " \2193";
   }
-  /* Sunrise from the night sky into the page colour. */
-  .dawn {
-    height: 26vh;
-    background: linear-gradient(
-      var(--space),
-      var(--maroon) 38%,
-      #8a3418 62%,
-      #e9a77c 84%,
-      var(--color-light-bg)
-    );
-  }
-  :global(.dark) .dawn {
-    background: linear-gradient(
-      var(--space),
-      #1c0c07 55%,
-      var(--color-dark-bg)
-    );
-  }
 
-  /* Work: the workstation photo, framed, and four agent windows. */
+  /* Work: the copy, the ASCII portrait and the four agents held like a hand
+     of cards. Without the live sky it sits on the page colour. The --show,
+     --cards, --ink and --fan defaults are the finished scene. */
+  .work {
+    background: var(--color-light-bg);
+  }
+  :global(.dark) .work {
+    background: var(--color-dark-bg);
+  }
+  .sky-on.is-live .work {
+    background: none;
+  }
   .work-stage {
-    display: flex;
-    flex-direction: column;
-    gap: 2.25rem;
-    padding: 6.5rem var(--pad-r) 3rem var(--pad);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1.25rem 4vw;
+    height: 100svh;
+    min-height: 36rem;
+    padding: 4.75rem var(--pad-r) 1rem var(--pad);
+    overflow: clip;
   }
   .work-copy {
-    display: grid;
-    gap: 0.5rem 4vw;
-    align-items: end;
+    align-self: center;
+    opacity: var(--show, 1);
+    translate: 0 calc((1 - var(--show, 1)) * 1.5rem);
   }
-  .work-copy h2 {
-    margin-bottom: 0;
-  }
-  .desk {
-    position: relative;
-    width: min(100%, calc((100svh - 19rem) * 1600 / 709));
-  }
-  .desk-photo {
+  .scene {
     position: relative;
   }
-  .desk-photo img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 3px;
-  }
-  .screen {
+  .face {
     position: absolute;
-    border-radius: 2px;
-    background: linear-gradient(
-      rgb(255 155 69 / 0.34),
-      rgb(242 97 63 / 0.16)
-    );
-    box-shadow:
-      0 0 0 1px rgb(255 155 69 / 0.9),
-      0 0 30px 8px rgb(255 155 69 / 0.4);
-    mix-blend-mode: screen;
-    opacity: var(--on, 1);
+    top: 0;
+    left: 50%;
+    height: 74%;
+    aspect-ratio: 1390 / 1790;
+    translate: -50% 0;
   }
-  .s1 {
-    left: 36.4%;
-    top: 43.9%;
-    width: 11.6%;
-    height: 14%;
-  }
-  .s2 {
-    left: 48.1%;
-    top: 38.4%;
-    width: 5%;
-    height: 19.7%;
-  }
-  .corner {
-    position: absolute;
-    width: 22px;
-    height: 22px;
-    border: 0 solid var(--orange);
-  }
-  .corner.tl {
-    top: -9px;
-    left: -9px;
-    border-width: 2px 0 0 2px;
-  }
-  .corner.tr {
-    top: -9px;
-    right: -9px;
-    border-width: 2px 2px 0 0;
-  }
-  .corner.bl {
-    bottom: -9px;
-    left: -9px;
-    border-width: 0 0 2px 2px;
-  }
-  .corner.br {
-    bottom: -9px;
-    right: -9px;
-    border-width: 0 2px 2px 0;
-  }
-  .desk-label {
-    position: absolute;
-    bottom: calc(100% + 0.6rem);
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: space-between;
-    font: 600 0.66rem/1 var(--mono);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--hot);
-  }
-  .desk-label span:last-child::before {
+  /* A light panel and dark glyphs in both themes: light glyphs on dark would
+     turn the portrait into a negative. */
+  .face::before,
+  .face::after {
     content: "";
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 0.5em;
-    border-radius: 50%;
-    background: var(--orange);
-    opacity: var(--on, 1);
+    position: absolute;
+    inset: 0;
+  }
+  .face::before {
+    border-radius: 4px;
+    background: var(--cream);
+    box-shadow: 0 0 0 1px var(--line);
+    opacity: var(--cards, 1);
+  }
+  .face::after {
+    background: var(--brown);
+    mask: no-repeat center / contain;
+    mask-mode: alpha;
+    opacity: var(--ink, 1);
+  }
+  .face-on .face::after {
+    mask-image: var(--face);
   }
 
-  .agents {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.6rem;
-    margin-top: 1rem;
+  .hand {
+    --fs: min(9px, calc(100vw / 62), calc(100svh / 130));
+    --spread: 7.3deg;
+    position: absolute;
+    left: 50%;
+    bottom: 4.5em;
+    font-size: var(--fs);
+    opacity: var(--cards, 1);
   }
-  .win {
+  /* Stacked while the stars build them, then fanned around a pivot below. */
+  .term {
+    position: absolute;
+    bottom: 0;
+    left: -17em;
+    z-index: var(--i);
+    display: flex;
+    flex-direction: column;
+    width: 34em;
+    height: 24em;
+    border-radius: 0.8em;
+    font-family: var(--mono);
+    line-height: 1.45;
+    color: #e4e4e4;
+    background: #1e1e1e;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.1),
+      0 1.5em 3em rgb(0 0 0 / 0.35);
+    transform-origin: 50% 280%;
+    translate: calc((var(--i) - 1.5) * 1.5em * (1 - var(--fan, 1)))
+      calc((var(--i) - 1.5) * -0.8em * (1 - var(--fan, 1)));
+    rotate: calc((var(--i) - 1.5) * var(--spread) * var(--fan, 1));
+    transform: translateY(0);
+    transition: transform 0.25s;
+  }
+  .term:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 3px;
+  }
+  .term:focus-visible,
+  .term:hover {
+    z-index: 9;
+    transform: translateY(-4em);
+  }
+  /* Keeps the lifted card hovered when the pointer sat near its bottom edge. */
+  .term:hover::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 4em;
+  }
+  @media (hover: none) {
+    .term:hover {
+      z-index: var(--i);
+      transform: none;
+    }
+  }
+  .t-body {
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
-    border: 1px solid rgb(255 155 69 / 0.55);
-    border-radius: 8px;
-    color: var(--cream);
-    background: rgb(18 9 6 / 0.93);
-    box-shadow: 0 14px 40px rgb(0 0 0 / 0.4);
-    font: 9.5px/1.6 var(--mono);
-    translate: calc((1 - var(--t, 1)) * var(--dx, 0px))
-      calc((1 - var(--t, 1)) * var(--dy, 0px));
-    scale: calc(0.1 + 0.9 * var(--t, 1));
-    opacity: min(1, calc(var(--t, 1) * 4));
+    padding: 1.1em 1.3em;
   }
-  .win-bar {
+  .term p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .term pre {
+    font-family: var(--mono);
+  }
+  .term b {
+    font-weight: 700;
+  }
+
+  .t-chrome {
     display: flex;
     align-items: center;
-    gap: 0.6em;
-    padding: 0.45em 0.8em;
-    border-bottom: 1px solid rgb(255 155 69 / 0.3);
-    font-weight: 700;
-    color: var(--orange);
-    background: rgb(255 155 69 / 0.1);
+    height: 2.4em;
+    padding: 0 1em;
+    border-radius: 0.8em 0.8em 0 0;
+    background: #323234;
   }
-  .win-bar::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    margin-right: 22px;
+  .t-chrome span {
+    width: 0.9em;
+    height: 0.9em;
     border-radius: 50%;
-    background: var(--ember);
+    background: #ff5f57;
     box-shadow:
-      10px 0 var(--orange),
-      20px 0 rgb(244 231 225 / 0.5);
+      1.4em 0 #febc2e,
+      2.8em 0 #28c840;
   }
-  .win-bar i {
-    font-style: normal;
-    font-weight: 400;
-    color: rgb(244 231 225 / 0.55);
+  .cc-welcome {
+    width: fit-content;
+    padding: 0.45em 1em;
+    border: 1px solid #d77757;
+    border-radius: 0.4em;
   }
-  .win code {
-    display: block;
-    padding: 0.6em 0.8em 0.7em;
-    font: inherit;
+  .cc-welcome span,
+  .cc-logo {
+    color: #d77757;
   }
-  .win code span {
-    display: block;
-    overflow: hidden;
-    white-space: pre;
-    text-overflow: ellipsis;
-    opacity: clamp(0, calc(var(--l, 1) * var(--n) - var(--j)), 1);
+  .cc-logo {
+    margin: 1.1em 0 0.9em;
+    font-size: 0.7em;
+    line-height: 1.2;
   }
-  .win .dim {
-    color: rgb(244 231 225 / 0.62);
+  .cc-status {
+    color: #8ea4c7;
   }
-  .win .ok {
-    color: var(--orange);
+  .cc-status b {
+    color: #a9c1e8;
   }
-  .win .warn {
-    color: var(--ember);
+
+  .t-pi {
+    background: #1d1d20;
   }
-  .ide-body {
+  .t-pi .t-body {
     display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr);
+    place-content: center;
+    justify-items: center;
+    gap: 1.6em;
+    text-align: center;
   }
-  .ide-files {
-    padding: 0.6em 0;
-    border-right: 1px solid rgb(255 155 69 / 0.22);
-    color: rgb(244 231 225 / 0.6);
+  .pi-logo,
+  .ag-logo {
+    color: transparent;
+    -webkit-background-clip: text;
+    background-clip: text;
   }
-  .ide-files li {
-    padding: 0 0.8em;
+  .pi-logo {
+    font-size: 0.95em;
+    line-height: 1.17;
+    background-image: linear-gradient(135deg, #8e6ff0, #b8a3ff 45%, #8a6ae8);
   }
-  .ide-files li:nth-child(even) {
-    padding-left: 1.6em;
+  .pi-line {
+    color: #a58cf5;
   }
-  .ide-files .on {
-    color: var(--cream);
-    background: rgb(255 155 69 / 0.18);
+  .pi-line b {
+    color: #6ee7b7;
   }
-  .ide code b {
-    display: inline-block;
-    width: 2.2em;
-    font-weight: 400;
-    color: rgb(244 231 225 / 0.35);
+
+  .t-codex {
+    background: #0c0c0c;
+    color: #ececec;
   }
-  @media (max-width: 759px) {
-    .ide-files {
-      display: none;
+  .t-codex .t-body {
+    display: flex;
+    flex-direction: column;
+    padding: 1.1em 0 0.7em;
+  }
+  .t-codex .t-body > p {
+    padding-inline: 1.3em;
+  }
+  .t-codex .t-body > p + p {
+    margin-top: 1em;
+  }
+  .mute {
+    color: #8a8a8a;
+  }
+  .cx-path {
+    padding-left: 3ch;
+  }
+  .cx-blue {
+    color: #79aef7;
+  }
+  .cx-knot {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    margin: 0.6em 0;
+  }
+  .t-codex .cx-input {
+    margin-top: 0;
+    padding-block: 0.7em;
+    color: #8d8d8d;
+    background: #262626;
+  }
+  .cx-caret {
+    color: #f0b252;
+  }
+  .cx-cursor {
+    color: #262626;
+    background: #d6d6d6;
+  }
+  .t-codex .cx-foot {
+    margin-top: 0.6em;
+    color: #b9b9b9;
+  }
+  .cx-model {
+    color: #f1e7b0;
+  }
+  .cx-where {
+    color: #bfe3b4;
+  }
+  .cx-foot b {
+    color: #fff;
+  }
+
+  .t-anti {
+    color: #c9c9c9;
+    background: #000;
+  }
+  .ag-menu {
+    padding: 0.3em 0.9em;
+    border-radius: 0.8em 0.8em 0 0;
+    font-family: system-ui, sans-serif;
+    font-size: 0.9em;
+    word-spacing: 0.7em;
+    color: #222;
+    background: #ececec;
+  }
+  .t-anti .t-body {
+    padding: 0.9em 0.5em 0.6em;
+  }
+  .t-anti .t-body > p {
+    white-space: pre;
+  }
+  .ag-head {
+    display: flex;
+    align-items: center;
+    gap: 1.6em;
+    padding: 0 1em 0.9em;
+    color: #a8c7fa;
+  }
+  .ag-head b {
+    color: #8ab4f8;
+  }
+  .ag-logo {
+    font-size: 0.42em;
+    line-height: 1.17;
+    background-image: linear-gradient(transparent 45%, #4c8df6),
+      linear-gradient(90deg, #34a853, #fbbc04 42%, #ea4335 58%, #a142f4);
+  }
+  .t-anti .ag-prompt {
+    margin: 0 -0.5em 0.8em;
+    padding: 0.2em 0.5em;
+    border-block: 1px solid #555;
+    color: #8ab4f8;
+  }
+  .ag-title,
+  .ag-keys b {
+    font-weight: 700;
+    color: #f0f0f0;
+  }
+  .ag-dot {
+    color: #34a853;
+  }
+  .ag-name,
+  .ag-keys,
+  .ag-model {
+    color: #a8c7fa;
+  }
+  .ag-keys {
+    margin-top: 0.8em;
+  }
+  .t-anti .ag-model {
+    margin-top: 0.4em;
+    text-align: right;
+  }
+
+  @media (max-width: 1023px) {
+    .work-copy h2 {
+      margin-bottom: 0.75rem;
+      font-size: 1.75rem;
     }
-    .ide-body {
-      display: block;
+    .work-copy p:not(.eyebrow) {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .work-copy .eyebrow {
+      margin-bottom: 0.75rem;
+    }
+    .work-copy .arrow-link {
+      margin-top: 0.5rem;
     }
   }
-  @media (min-width: 760px) {
-    .work-copy {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  @media (min-width: 1024px) {
+    .work-stage {
+      grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      padding: 5.5rem var(--pad-r) 1.5rem var(--pad);
     }
-    .agents {
-      position: absolute;
-      inset: 0;
-      display: block;
-      margin: 0;
-    }
-    .agent {
-      position: absolute;
-      width: 30%;
-    }
-    .win {
-      font-size: clamp(9.5px, 0.85vw, 12px);
-    }
-    .a-claude {
-      top: 5%;
-      left: 2%;
-    }
-    .a-pi {
-      bottom: 6%;
-      left: 3%;
-      width: 27%;
-    }
-    .a-codex {
-      top: 5%;
-      right: 2%;
-    }
-    .a-anti {
-      bottom: 5%;
-      right: 2%;
-      width: 36%;
+    .hand {
+      --fs: min(10.5px, calc((90vw - 31.5rem) / 76), calc(100svh / 85));
+      --spread: 12deg;
+      bottom: 9.5em;
     }
   }
 
@@ -1586,15 +1661,12 @@ const skillGroups = [
      story.ts drives them from scroll. The still frames above are the CSS
      defaults, so reduced motion and no JS get the finished scene. */
   @media (prefers-reduced-motion: no-preference) {
-    @media (min-width: 760px) {
-      .is-live .work {
-        height: 230vh;
-      }
-      .is-live .work-stage {
-        position: sticky;
-        top: 0;
-        height: 100svh;
-      }
+    .is-live .work {
+      height: 400vh;
+    }
+    .is-live .work-stage {
+      position: sticky;
+      top: 0;
     }
     .is-live .review {
       height: 460vh;
