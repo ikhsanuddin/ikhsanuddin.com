@@ -102,7 +102,7 @@ export async function loadCrew(canvas: HTMLCanvasElement, n: number) {
     root.add(pitch.add(sway.add(yaw)));
     const body = walk.scene.clone(); // shares geometry and materials
     yaw.add(body);
-    const wave = i === 0 ? hi.scene : null; // only the original waves
+    const wave = i < 2 ? hi.scene.clone() : null; // the original, and the big Work Clawd when still
     if (wave) yaw.add(wave);
     const kind = i % 3;
     const s = kind === 1 ? sign() : null;

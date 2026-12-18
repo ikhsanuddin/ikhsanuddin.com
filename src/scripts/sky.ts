@@ -1,21 +1,23 @@
-// Star-trail sky behind About me, and the funnel into Work, in WebGL2.
+// Star-trail sky behind About me, and the rain into Work, in WebGL2.
 // The sky turns clockwise around a pivot 20% of the viewport height above the
 // top centre, like a long exposure: stars enter on the right, sweep down and
-// leave on the left. Stars near the pointer brighten. In Work a warm V of light
-// rises from the bottom, sucks the stars in, floods the screen with the page
-// colour and sends the same stars back out to draw the four terminal cards and
-// the ASCII portrait.
+// leave on the left. Stars near the pointer brighten. In Work the sky stops and
+// the stars fall straight down like rain, while the page colour washes down
+// behind them (a CSS gradient on .sky-wrap): the ones above the four terminal
+// cards and the ASCII portrait land on them as dots, the rest fall on past the
+// bottom edge.
 
 const VERT = `#version 300 es
 in vec2 aCorner;
 in vec4 aStar;   // area-uniform radius 0..1, start angle, size px, seed
 in vec3 aColor;  // premultiplied by the star's own brightness
-in vec3 aTarget; // terminal card 0..3 or the face (4), then u, v inside it (dark theme art)
-in vec2 aInk;    // the face target on the light page, in the light theme art
-uniform vec2 uView, uPivot, uRange, uMouse, uThroat;
+in vec3 aTarget; // where it lands: card 0..3, the face (4) or nowhere (5), then u, v (dark theme art)
+in vec2 aInk;    // the face landing on the light page, in the light theme art
+in vec3 aDrop;   // 1 if it comes in from above the top edge, then its x offset and height there
+uniform vec2 uView, uPivot, uRange, uMouse;
 uniform vec4 uMask;
 uniform vec4 uCard[5];
-uniform float uTime, uOmega, uTrail, uSuck, uBuild, uCards, uInkMix;
+uniform float uTime, uOmega, uTrail, uFall, uCards, uWash, uLight;
 uniform vec3 uInk;
 out vec2 vLocal;
 out float vLen, vSize, vAlpha;
@@ -27,42 +29,41 @@ void main() {
   vec2 dir = vec2(cos(th), sin(th));
   vec2 tang = vec2(-dir.y, dir.x); // direction of travel, clockwise on screen
   vec2 head = uPivot + r * dir;
-  float len = r * uTrail;
-  float alpha = 1.0;
+  float len = r * uTrail * (1.0 - min(uFall * 10.0, 1.0)); // the exposure ends as the sky stops
+  float alpha = 1.0 - uCards;
   float size = aStar.z;
-  float even = 0.0; // built stars settle into even dots so the shapes read
+  float even = 0.0; // landed stars settle into even dots so the shapes read
 
-  // Sucked in: nearer stars go first, each speeding up into the throat.
-  float delay = min(distance(head, uThroat) / length(uView) * 0.5, 0.55);
-  float ks = clamp((uSuck - delay) / 0.45, 0.0, 1.0);
-  ks *= ks;
-  if (ks > 0.0) {
-    tang = normalize(uThroat - head + 0.001);
-    len = mix(len, 90.0, sin(ks * 3.14159));
-    head = mix(head, uThroat, ks);
-    alpha = 1.0 - smoothstep(0.75, 1.0, ks);
-  }
-  // Built out: the same stars fly from the throat to a dot on a card or the face.
-  // Face stars land where the glyphs of that theme's portrait are: bright dots on
-  // the dark page, ink dots on the light one, so neither reads as a negative.
-  if (uBuild > 0.0) {
-    bool face = aTarget.x > 3.5;
-    vec4 c = uCard[int(aTarget.x)];
-    vec2 target = c.xy + (face && uInkMix > 0.5 ? aInk : aTarget.yz) * c.zw;
-    float kb = clamp((uBuild - aStar.w * 0.4) / 0.6, 0.0, 1.0);
-    kb = 1.0 - pow(1.0 - kb, 3.0);
-    // Card stars settle into dashes: along the edges for the outline, flat for text rows.
-    vec2 fly = normalize(target - uThroat + 0.001);
+  // Rain: each star lets go after its own delay and falls at its own pace. A landing
+  // star eases onto its dot; face stars land where the glyphs of that theme's
+  // portrait are (bright dots on the dark page, ink dots on the light one).
+  float dur = 0.45 + 0.1 * fract(aStar.w * 7.3);
+  float kf = clamp((uFall - aStar.w * 0.45) / dur, 0.0, 1.0);
+  if (kf > 0.0) {
+    bool lands = aTarget.x < 4.5;
+    bool face = aTarget.x > 3.5 && lands;
+    vec4 c = uCard[int(min(aTarget.x, 4.0))];
+    vec2 end = lands ? c.xy + (face && uLight > 0.5 ? aInk : aTarget.yz) * c.zw
+                     : vec2(head.x, uView.y + 40.0);
+    vec2 start = aDrop.x > 0.5 ? vec2(end.x + aDrop.y, -aDrop.z) : head;
+    float e = lands ? kf * kf * (3.0 - 2.0 * kf) : kf * kf;
+    float de = (lands ? 6.0 * kf * (1.0 - kf) : 2.0 * kf) / dur;
+    vec2 v = (end - start) * de;
+    head = mix(start, end, e);
+    // A streak stretched by the speed, back to a dot as it lands. Card stars then
+    // settle into dashes: along the edges for the outline, flat for text rows.
     bool side = aTarget.y < 0.001 || aTarget.y > 0.999;
     bool edge = side || aTarget.z < 0.001 || aTarget.z > 0.999;
     vec2 rest = side ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
-    float settle = face ? 0.0 : smoothstep(0.6, 1.0, kb);
-    tang = normalize(mix(fly, rest * sign(dot(fly, rest) + 0.0001), settle));
-    len = 50.0 * sin(kb * 3.14159) + settle * (edge ? 18.0 : 8.0);
-    head = mix(uThroat, target, kb);
-    alpha = smoothstep(0.0, 0.12, kb) * (1.0 - uCards);
-    even = kb;
-    size = mix(size, face ? 2.6 : 1.8, kb);
+    float settle = lands && !face ? smoothstep(0.85, 1.0, kf) : 0.0;
+    tang = normalize(mix(normalize(v + vec2(0.0, 0.001)), rest, settle));
+    len = min(length(v) * 0.04, 90.0) + settle * (edge ? 18.0 : 8.0);
+    if (lands) {
+      even = kf;
+      size = mix(size, face ? 2.6 : 1.8, kf);
+    } else {
+      alpha *= 1.0 - smoothstep(0.5, 1.0, kf);
+    }
   }
   dir = vec2(tang.y, -tang.x);
 
@@ -78,10 +79,11 @@ void main() {
   float along = mix(-vLen - s, s, aCorner.x * 0.5 + 0.5);
   vLocal = vec2(along, aCorner.y * s);
   vAlpha = (tw * mix(1.0, 0.22, inText) + near * 1.1) * alpha;
-  // On the light page the built dots take the ink colour, or they would vanish.
+  // Where the light page has washed in, stars take the ink colour or they would vanish.
+  float washed = 1.0 - clamp((head.y / uView.y - 1.3 * uWash + 0.3) / 0.3, 0.0, 1.0);
   float lum = max(max(aColor.r, aColor.g), aColor.b);
   vec3 col = mix(aColor, aColor / lum, even);
-  vColor = mix(col, uInk * mix(lum, 1.0, even), uInkMix);
+  vColor = mix(col, uInk * mix(lum, 1.0, even), washed * uLight);
   vec2 p = head + tang * along + dir * vLocal.y;
   gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
 }`;
@@ -99,37 +101,6 @@ void main() {
   float t2 = (pow(vLocal.x - cu, 2.0) + vLocal.y * vLocal.y) / (vSize * vSize * 0.3);
   float a = min((exp(-d2) + 0.22 * exp(-d2 / 6.0) + 0.3 * k * k * exp(-t2)) * vAlpha, 1.0);
   o = vec4(vColor * a, a);
-}`;
-
-// The funnel: a full-screen pass drawn under the stars.
-const LIGHT_VERT = `#version 300 es
-void main() {
-  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}`;
-
-const LIGHT_FRAG = `#version 300 es
-precision highp float;
-uniform vec2 uView;
-uniform float uDpr, uRise, uFlood, uDim;
-uniform vec3 uBg;
-out vec4 o;
-void main() {
-  vec2 p = gl_FragCoord.xy / uDpr;
-  float x = (p.x - uView.x * 0.5) / uView.y; // in viewport heights, 0 at the centre
-  float h = max(p.y / uView.y - mix(-0.45, -0.06, uRise), 0.0); // above the V's tip
-  float halfW = pow(h, 0.85) * mix(0.16, 0.62, uRise) + uFlood * 2.5;
-  float inside = smoothstep(-0.08, 0.24, halfW - abs(x));
-  float lift = 1.0 - smoothstep(0.0, mix(0.5, 1.6, uRise) + uFlood * 3.0, h);
-  float i = clamp(inside * lift * smoothstep(0.0, 0.12, uRise + uFlood), 0.0, 1.0);
-  // Maroon rim, rust, orange, then a cream core.
-  vec3 c = mix(vec3(0.282, 0.118, 0.078), vec3(0.725, 0.227, 0.071), smoothstep(0.0, 0.35, i));
-  c = mix(c, vec3(1.0, 0.608, 0.271), smoothstep(0.3, 0.6, i));
-  c = mix(c, vec3(1.0, 0.95, 0.9), smoothstep(0.6, 0.95, i) * (1.0 - uDim));
-  float a = smoothstep(0.0, 0.25, i) * mix(1.0, 0.8, uDim);
-  float f = uFlood * uFlood;
-  c = mix(c * a, uBg, f);
-  o = vec4(c, mix(a, 1.0, f));
 }`;
 
 // Warm star colours: mostly cream, some #ff9b45 and #f2613f.
@@ -232,27 +203,27 @@ function compile(gl: WebGL2RenderingContext, vert: string, frag: string) {
   return prog;
 }
 
-/** Where the funnel stands, set by story.ts from the Work scroll. Rects are in canvas px. */
-export type Funnel = {
-  rise: number;
-  suck: number;
-  flood: number;
-  build: number;
-  cards: number;
+/** Where the rain stands, set by story.ts from the Work scroll. Rects are in canvas px. */
+export type Rain = {
+  fall: number; // 0 the sky turns, 1 every star has landed or fallen out
+  wash: number; // the page colour washes down over the night, top first
+  cards: number; // the real cards and portrait take over
   rects: number[]; // 4 cards then the face, each left, top, width, height
 };
+
+const OMEGA = 0.016; // rad/s: half a turn takes about three minutes
+const DRIFT = 36; // px a raindrop may move sideways to reach its dot
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
 /**
  * Starts the sky on `canvas`; with `still` it paints one frame and redraws on resize only.
- * Returns a setter for the funnel, or null without WebGL2.
+ * Returns a setter for the rain, or null without WebGL2.
  */
 export function startSky(canvas: HTMLCanvasElement, mask: HTMLElement, still: boolean) {
   const gl = canvas.getContext("webgl2", { antialias: false, premultipliedAlpha: true });
   if (!gl) return null;
   const prog = compile(gl, VERT, FRAG);
-  const light = compile(gl, LIGHT_VERT, LIGHT_FRAG);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
 
@@ -260,45 +231,123 @@ export function startSky(canvas: HTMLCanvasElement, mask: HTMLElement, still: bo
   const { star, color, target, ink } = stars(count, canvas.dataset.face, canvas.dataset.faceDark);
   const attr = (name: string, data: Float32Array, size: number, divisor: number) => {
     const loc = gl.getAttribLocation(prog, name);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
     gl.vertexAttribDivisor(loc, divisor);
+    return () => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    };
   };
+  // Per star: the dot it lands on (none until it rains) and where it drops in from.
+  const lands = new Float32Array(count * 3).fill(5);
+  const landsInk = new Float32Array(count * 2);
+  const drop = new Float32Array(count * 3);
   attr("aCorner", new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), 2, 0);
   attr("aStar", star, 4, 1);
   attr("aColor", color, 3, 1);
-  attr("aTarget", target, 3, 1);
-  attr("aInk", ink, 2, 1);
+  const upload = [attr("aTarget", lands, 3, 1), attr("aInk", landsInk, 2, 1), attr("aDrop", drop, 3, 1)];
   const u = (p: WebGLProgram, name: string) => gl.getUniformLocation(p, name)!;
   const S = Object.fromEntries(
-    ["uView", "uPivot", "uRange", "uMouse", "uMask", "uTime", "uOmega", "uTrail", "uThroat",
-      "uCard", "uSuck", "uBuild", "uCards", "uInk", "uInkMix"].map((n) => [n, u(prog, n)]),
-  );
-  const L = Object.fromEntries(
-    ["uView", "uDpr", "uRise", "uFlood", "uDim", "uBg"].map((n) => [n, u(light, n)]),
+    ["uView", "uPivot", "uRange", "uMouse", "uMask", "uTime", "uOmega", "uTrail", "uCard",
+      "uFall", "uCards", "uInk", "uWash", "uLight"].map((n) => [n, u(prog, n)]),
   );
   gl.useProgram(prog);
-  gl.uniform1f(S.uOmega, 0.016); // rad/s: half a turn takes about three minutes
+  gl.uniform1f(S.uOmega, OMEGA);
   gl.uniform1f(S.uTrail, 0.05);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied "over"
   gl.clearColor(0, 0, 0, 0);
 
-  let funnel: Funnel = { rise: 0, suck: 0, flood: 0, build: 0, cards: 0, rects: Array(20).fill(0) };
+  let clock = 40; // sky seconds, from mid-sky; it stands still while the stars rain
+  let last = 0;
+
+  // Gives each landing dot the nearest free star above it within DRIFT px, so every
+  // fall is close to vertical. A dot with none gets a star from off screen, dropped
+  // in from above the top edge. Stars left over fall on past the bottom.
+  const assign = (w: number, h: number, rects: number[], lightArt: boolean) => {
+    const r0 = 0.2 * h + 2;
+    const r1 = Math.hypot(w / 2, 1.2 * h) + 20;
+    const xs = new Float32Array(count);
+    const ys = new Float32Array(count);
+    const sky: number[] = [];
+    const spare: number[] = [];
+    for (let i = 0; i < count; i++) {
+      // Where the shader has it now: the same sums as the top of VERT.
+      const r = Math.sqrt(r0 * r0 + (r1 * r1 - r0 * r0) * star[i * 4]);
+      const th = (star[i * 4 + 1] + OMEGA * clock) % Math.PI;
+      xs[i] = w / 2 + r * Math.cos(th);
+      ys[i] = -0.2 * h + r * Math.sin(th);
+      (xs[i] >= 0 && xs[i] <= w && ys[i] < h ? sky : spare).push(i);
+    }
+    sky.sort((a, b) => xs[a] - xs[b]);
+    const taken = new Uint8Array(count);
+    lands.fill(5);
+    drop.fill(0);
+    let next = 0;
+    // Face and card dots take turns, so both shapes read when there are fewer stars than dots.
+    const turn = [0, 0];
+    const order = [...Array(count).keys()]
+      .map((j) => [j, turn[+(target[j * 3] === 4)]++] as const)
+      .sort((a, b) => a[1] - b[1])
+      .map(([j]) => j);
+    for (const j of order) {
+      const k = target[j * 3];
+      const [du, dv] = k === 4 && lightArt ? ink.subarray(j * 2) : target.subarray(j * 3 + 1);
+      const x = rects[k * 4] + du * rects[k * 4 + 2];
+      const y = rects[k * 4 + 1] + dv * rects[k * 4 + 3];
+      let lo = 0;
+      let hi = sky.length;
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (xs[sky[m]] < x) lo = m + 1;
+        else hi = m;
+      }
+      let best = -1;
+      let gap = DRIFT;
+      for (let a = lo - 1; a >= 0 && x - xs[sky[a]] < gap; a--) {
+        if (!taken[sky[a]] && ys[sky[a]] < y - 20) {
+          best = sky[a];
+          gap = x - xs[best];
+          break;
+        }
+      }
+      for (let a = lo; a < sky.length && xs[sky[a]] - x < gap; a++) {
+        if (!taken[sky[a]] && ys[sky[a]] < y - 20) {
+          best = sky[a];
+          break;
+        }
+      }
+      if (best < 0 && next < spare.length) {
+        best = spare[next++];
+        drop.set([1, (Math.random() - 0.5) * 6, 20 + Math.random() * 0.6 * h], best * 3);
+      }
+      if (best < 0) continue;
+      taken[best] = 1;
+      lands.set(target.subarray(j * 3, j * 3 + 3), best * 3);
+      landsInk.set(ink.subarray(j * 2, j * 2 + 2), best * 2);
+    }
+    for (const up of upload) up();
+  };
+
+  let rain: Rain = { fall: 0, wash: 0, cards: 0, rects: Array(20).fill(0) };
   let mouse = [-1e4, -1e4];
   let drawn = "";
+  let matched = "";
   const draw = (now: number) => {
+    const f = rain;
+    if (f.fall <= 0) clock += Math.min(now - last, 100) / 1000;
+    last = now;
     const dpr = Math.min(devicePixelRatio, 2);
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    const f = funnel;
     const dark = document.documentElement.classList.contains("dark");
-    // Once the cards stand on the flooded page nothing moves: skip identical frames.
-    const settled = f.flood >= 1 && (f.cards >= 1 || f.build <= 0);
-    const key = settled ? [w, h, dpr, dark, f.cards, f.build, ...f.rects].join() : "";
-    if (settled && key === drawn) return;
+    // While it rains the sky clock stands still: skip frames that would come out the same.
+    const key = f.fall > 0 ? [w, h, dpr, dark, f.fall, f.wash, f.cards, ...mouse, ...f.rects].join() : "";
+    if (key && key === drawn) return;
     drawn = key;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
@@ -306,20 +355,12 @@ export function startSky(canvas: HTMLCanvasElement, mask: HTMLElement, still: bo
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
     gl.clear(gl.COLOR_BUFFER_BIT);
-
-    if (f.rise > 0 || f.flood > 0) {
-      gl.useProgram(light);
-      gl.uniform2f(L.uView, w, h);
-      gl.uniform1f(L.uDpr, canvas.width / w);
-      gl.uniform1f(L.uRise, f.rise);
-      gl.uniform1f(L.uFlood, f.flood);
-      gl.uniform1f(L.uDim, dark ? 1 : 0);
-      gl.uniform3fv(L.uBg, hex(dark ? "#0c0c0c" : "#f4e7e1"));
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    // All stars are inside the funnel between the suck and the build.
-    if (f.suck >= 1 && f.build <= 0) return;
     if (f.cards >= 1) return;
+    const want = f.fall > 0 ? [w, h, dark].join() : "";
+    if (want !== matched) {
+      matched = want;
+      if (want) assign(w, h, f.rects, !dark);
+    }
 
     gl.useProgram(prog);
     const c = canvas.getBoundingClientRect();
@@ -329,30 +370,29 @@ export function startSky(canvas: HTMLCanvasElement, mask: HTMLElement, still: bo
     gl.uniform2f(S.uRange, 0.2 * h + 2, Math.hypot(w / 2, 1.2 * h) + 20);
     gl.uniform2f(S.uMouse, mouse[0], mouse[1]);
     gl.uniform4f(S.uMask, m.left - c.left, m.top - c.top, m.right - c.left, m.bottom - c.top);
-    gl.uniform1f(S.uTime, now / 1000);
-    gl.uniform2f(S.uThroat, w / 2, h * 1.04);
+    gl.uniform1f(S.uTime, clock);
     gl.uniform4fv(S.uCard, f.rects);
-    gl.uniform1f(S.uSuck, f.suck);
-    gl.uniform1f(S.uBuild, f.build);
+    gl.uniform1f(S.uFall, f.fall);
     gl.uniform1f(S.uCards, f.cards);
+    gl.uniform1f(S.uWash, f.wash);
+    gl.uniform1f(S.uLight, dark ? 0 : 1);
     gl.uniform3fv(S.uInk, hex("#b93a12"));
-    gl.uniform1f(S.uInkMix, dark ? 0 : f.flood);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   };
 
-  const set = (f: Funnel) => {
-    funnel = f;
+  const set = (f: Rain) => {
+    rain = f;
   };
   if (still) {
-    draw(40_000);
-    addEventListener("resize", () => draw(40_000));
+    draw(0);
+    addEventListener("resize", () => draw(0));
     return set;
   }
 
   let raf = 0;
   let visible = false;
   const frame = (now: number) => {
-    draw(now + 40_000); // start mid-sky, not with every star at its first position
+    draw(now);
     raf = requestAnimationFrame(frame);
   };
   const run = () => {

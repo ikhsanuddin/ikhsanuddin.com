@@ -1,6 +1,6 @@
-// Homepage story: the side rail, the Work funnel and the Review crew, all
+// Homepage story: the side rail, the Work rain and the Review crew, all
 // driven from scroll in one rAF loop. The sky and its stars live in sky.ts.
-import { startSky, type Funnel } from "./sky";
+import { startSky, type Rain } from "./sky";
 import type { Pose } from "./review-crew";
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -19,11 +19,12 @@ export function initStory(root: HTMLElement) {
   const rail = root.querySelector<HTMLElement>(".rail")!;
   const links = [...rail.querySelectorAll("a")];
   const sky = root.querySelector<HTMLCanvasElement>(".sky")!;
+  const skyWrap = sky.parentElement!;
 
-  let setFunnel: ((f: Funnel) => void) | null = null;
+  let setRain: ((f: Rain) => void) | null = null;
   try {
-    setFunnel = startSky(sky, about.querySelector(".about-body")!, still);
-    if (setFunnel) root.classList.add("sky-on");
+    setRain = startSky(sky, about.querySelector(".about-body")!, still);
+    if (setRain) root.classList.add("sky-on");
   } catch {
     // no sky: the gradient stays
   }
@@ -51,10 +52,11 @@ export function initStory(root: HTMLElement) {
       links[i].setAttribute("aria-current", "true");
       current = i;
     }
-    // Night is About, plus Work until the funnel floods it with the page colour.
+    // Night is About, plus Work until the page colour has washed down past y.
     const a = about.getBoundingClientRect().bottom;
     const w = work.getBoundingClientRect().bottom;
-    const night = (y: number) => a > y || (!still && !!setFunnel && flood < 0.5 && w > y);
+    const washed = (y: number) => y < (1.3 * flood - 0.15) * innerHeight; // the band's middle
+    const night = (y: number) => a > y || (!still && !!setRain && !washed(y) && w > y);
     rail.classList.toggle("on-sky", night(innerHeight / 2));
     header?.classList.toggle("dark", night(header?.offsetHeight ?? 64));
   };
@@ -62,7 +64,7 @@ export function initStory(root: HTMLElement) {
   let workP = 0;
 
   // The crew: 3D Clawds in one canvas fixed over the viewport. Clawd first stands big
-  // under the Work fan, then walks into Review. Loaded once either is close.
+  // beside the Work portrait, then walks into Review. Loaded once either is close.
   const stage = review.querySelector<HTMLElement>(".review-stage")!;
   const slot = review.querySelector<HTMLElement>(".report-slot")!;
   const canvas = review.querySelector<HTMLCanvasElement>(".crew")!;
@@ -73,15 +75,15 @@ export function initStory(root: HTMLElement) {
   const spots = () => {
     const st = stage.getBoundingClientRect();
     const sl = slot.getBoundingClientRect();
+    const a = stand.getBoundingClientRect();
     const px = wide.matches ? 54 : 40; // px per model unit (Clawd's height) in Review
-    const big = wide.matches ? 3.2 : 2.6; // and how much bigger he stands in Work
+    const big = a.width / 3 / px; // and how much bigger he stands in Work: the CSS sizes his glow
     // Clawd stands at the report's bottom-left corner, clear of the note text on a desktop.
     const M = wide.matches
       ? [sl.left - st.left - 0.15 * px, sl.bottom - st.top + 0.55 * px]
       : [sl.left - st.left + 0.3 * px, sl.bottom - st.top + 0.2 * px];
-    // Under the fan, as an offset inside Work's stage: while Work is pinned that is the
+    // On his glow, as an offset inside Work's stage: while Work is pinned that is the
     // viewport, and Clawd keeps that spot on screen while Review scrolls in.
-    const a = stand.getBoundingClientRect();
     const b = workStage.getBoundingClientRect();
     // (The 30 degree tilt puts his front half a unit below the feet point.)
     const T = [a.left + a.width / 2 - b.left, a.bottom - a.height * 0.35 - b.top - 0.5 * big * px];
@@ -94,7 +96,7 @@ export function initStory(root: HTMLElement) {
     draw?.(
       [
         { ...rest, x: st.left + M[0], y: st.top + M[1], s: seen(st.top + M[1], px), yaw: 0.3, hi: true },
-        { ...rest, x: b.left + T[0], y: b.top + T[1], s: big * seen(b.top + T[1], big * px) },
+        { ...rest, x: b.left + T[0], y: b.top + T[1], s: big * seen(b.top + T[1], big * px), hi: true },
       ],
       px,
     );
@@ -131,10 +133,10 @@ export function initStory(root: HTMLElement) {
     return;
   }
 
-  // Work: from the moment it enters, a V of light rises and sucks the stars in
-  // (About scrolls away meanwhile), floods the screen, and the stars fly back
-  // out to draw the portrait and the four cards. The real ones fade in under
-  // them and the cards fan out. All of it is a function of scroll.
+  // Work: as About scrolls away the sky stops turning and its stars fall like
+  // rain onto the portrait and the four cards, while the night fades to the page
+  // colour. The real ones fade in under them and the cards fan out. All of it is
+  // a function of scroll.
   const targets = [...work.querySelectorAll<HTMLElement>(".term"), work.querySelector<HTMLElement>(".face")!];
   const updateWork = () => {
     const r = work.getBoundingClientRect();
@@ -142,7 +144,8 @@ export function initStory(root: HTMLElement) {
     workP = p;
     if (p > 0.45) load();
     const k = (from: number, span: number) => clamp((p - from) / span);
-    flood = smooth(k(0.3, 0.12));
+    flood = smooth(k(0.24, 0.2));
+    skyWrap.style.setProperty("--wash", flood.toFixed(3));
     const cards = smooth(k(0.6, 0.06));
     const vars = {
       show: smooth(k(0.44, 0.1)),
@@ -152,17 +155,17 @@ export function initStory(root: HTMLElement) {
       clawd: smooth(k(0.7, 0.12)),
     };
     for (const [name, v] of Object.entries(vars)) work.style.setProperty(`--${name}`, v.toFixed(3));
-    if (!setFunnel) return;
+    if (!setRain) return;
+    // Where they land once Work is pinned at the top, so the rain aims true while it scrolls in.
     const c = sky.getBoundingClientRect();
-    setFunnel({
-      rise: smooth(k(0, 0.22)),
-      suck: k(0.04, 0.3),
-      flood,
-      build: k(0.4, 0.22),
+    const s = workStage.getBoundingClientRect();
+    setRain({
+      fall: k(0.12, 0.42),
+      wash: flood,
       cards,
       rects: targets.flatMap((t) => {
         const b = t.getBoundingClientRect();
-        return [b.left - c.left, b.top - c.top, b.width, b.height];
+        return [b.left - c.left, b.top - s.top, b.width, b.height];
       }),
     });
   };
@@ -174,7 +177,7 @@ export function initStory(root: HTMLElement) {
       scrollTo({ top: scrollY + r.top - innerHeight + 0.84 * r.height, behavior: "instant" });
   });
 
-  // Clawd pops up big under the Work fan as it opens and waves. Review pins with him still
+  // Clawd pops up big beside the portrait as the fan opens and waves. Review pins with him still
   // on screen; he walks in, shrinking to size, splits into the clones, they scurry around
   // with props, merge back, the report opens and gets stamped, Clawd waves and runs off.
   // Positions are a function of scroll (plus a wander while busy), so it plays backward too.

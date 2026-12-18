@@ -259,7 +259,7 @@ const skillGroups = [
     class="min-h-screen bg-light-bg dark:bg-dark-bg text-light-accent dark:text-white"
   >
     <!-- Scroll story: About me, Work, Review, Ship. All copy is real HTML in
-         reading order; story.ts adds the sky, the funnel and the Review crew. -->
+         reading order; story.ts adds the sky, the rain and the Review crew. -->
     <div id="story" class="story">
       <div class="rail-wrap">
         <nav class="rail" aria-label="Story sections">
@@ -279,7 +279,7 @@ const skillGroups = [
       </div>
 
       <!-- About and Work share one sky: the canvas stays pinned behind both,
-           and in Work the funnel turns its stars into the portrait and cards. -->
+           and in Work its stars rain down onto the portrait and cards. -->
       <div class="night">
         <div class="sky-wrap" aria-hidden="true">
           <canvas class="sky" data-face={gridLight} data-face-dark={gridDark}></canvas>
@@ -329,6 +329,7 @@ const skillGroups = [
             </div>
 
             <div class="scene">
+              <div class="stand" aria-hidden="true"></div>
               <div
                 class="face"
                 role="img"
@@ -336,7 +337,6 @@ const skillGroups = [
                 style={`--face-light: url("${face.src}"); --face-dark: url("${faceDark.src}")`}
               >
               </div>
-              <div class="stand" aria-hidden="true"></div>
 
               <div class="hand">
                 <article class="term t-claude" tabindex="0" aria-label="Claude Code welcome screen" style="--i: 0">
@@ -961,7 +961,7 @@ const skillGroups = [
   }
 
   /* About me and Work share a sticky night sky. About stays dark in both
-     themes; in Work the funnel floods it with the page colour. */
+     themes; in Work it fades to the page colour as the stars rain down. */
   .night {
     position: relative;
     isolation: isolate;
@@ -973,12 +973,17 @@ const skillGroups = [
     z-index: -1;
     height: 100lvh;
     margin-bottom: -100lvh;
-    background: radial-gradient(
-      120% 90% at 50% -20%,
-      #1e100a 0%,
-      #0f0806 45%,
-      var(--space) 100%
-    );
+    /* --wash (story.ts) brings the page colour down from the top under the rain. */
+    background:
+      linear-gradient(
+        var(--wash-bg) calc(var(--wash, 0) * 130% - 30%),
+        transparent calc(var(--wash, 0) * 130%)
+      ),
+      radial-gradient(120% 90% at 50% -20%, #1e100a 0%, #0f0806 45%, var(--space) 100%);
+    --wash-bg: var(--color-light-bg);
+  }
+  :global(.dark) .sky-wrap {
+    --wash-bg: var(--color-dark-bg);
   }
   .sky {
     position: absolute;
@@ -1064,15 +1069,21 @@ const skillGroups = [
     opacity: var(--show, 1);
     translate: 0 calc((1 - var(--show, 1)) * 1.5rem);
   }
+  /* Everything is sized from the portrait's height (--fh): Clawd stands
+     beside it and is the bigger of the two, the fan overlaps its foot. On a
+     phone they stack: Clawd, then the portrait with the fan. */
   .scene {
+    --fh: min(44cqh, 60cqw);
+    --face-x: 50%;
+    --face-y: calc(50% - 0.27 * var(--fh));
     position: relative;
+    container-type: size;
   }
-  /* The portrait supports; Clawd under the fan is the one to look at. */
   .face {
     position: absolute;
-    top: 4%;
-    left: 50%;
-    height: min(37%, 50vh);
+    top: var(--face-y);
+    left: var(--face-x);
+    height: var(--fh);
     aspect-ratio: 1390 / 1790;
     translate: -50% 0;
   }
@@ -1111,27 +1122,26 @@ const skillGroups = [
   :global(.dark) .face-on .face::after {
     mask-image: var(--face-dark);
   }
-  /* Warm light on the spot where Clawd stands, under the fan. */
+  /* Warm light where Clawd stands. story.ts sizes Clawd from its width. */
   .stand {
     position: absolute;
+    top: calc(50% - 0.65 * var(--fh));
     left: 50%;
-    bottom: 0;
-    z-index: 10;
-    width: min(32rem, 100%);
-    height: 13rem;
-    translate: -50% 35%;
+    width: calc(1.86 * var(--fh));
+    height: calc(0.7 * var(--fh));
+    translate: -50% 0;
     background: radial-gradient(closest-side, rgb(255 155 69 / 0.5), rgb(255 155 69 / 0));
     opacity: var(--clawd, 1);
     pointer-events: none;
   }
 
+  /* The cards' bottom edge, under the portrait's foot. */
   .hand {
-    --fs: min(9px, calc(100vw / 62), calc(100svh / 130));
-    --spread: 7.3deg;
+    --spread: 12deg;
     position: absolute;
-    left: 50%;
-    bottom: 26%;
-    font-size: var(--fs);
+    top: calc(var(--face-y) + 1.27 * var(--fh));
+    left: var(--face-x);
+    font-size: calc(var(--fh) / 56);
     opacity: var(--cards, 1);
   }
   /* Stacked while the stars build them, then fanned around a pivot below. */
@@ -1409,10 +1419,16 @@ const skillGroups = [
       grid-template-rows: minmax(0, 1fr);
       padding: 5.5rem var(--pad-r) 1.5rem var(--pad);
     }
-    .hand {
-      --fs: min(10.5px, calc((90vw - 31.5rem) / 76), calc(100svh / 85));
-      --spread: 12deg;
-      bottom: 22%;
+  }
+  @media (min-width: 760px) {
+    .scene {
+      --fh: min(37cqh, 36cqw);
+      --face-x: 71%;
+      --face-y: calc(50% - 0.7 * var(--fh));
+    }
+    .stand {
+      top: calc(50% + 0.11 * var(--fh));
+      left: 28%;
     }
   }
 
@@ -1435,7 +1451,7 @@ const skillGroups = [
     z-index: 1;
   }
   /* The 3D crew (review-crew.ts) draws over the viewport: Clawd first stands
-     under the Work fan, then walks into Review and over the report. */
+     beside the Work portrait, then walks into Review and over the report. */
   .crew {
     position: fixed;
     inset: 0;
