@@ -627,8 +627,10 @@ const skillGroups = [
       <script>
         import { startTrail } from "@/scripts/clawd-trail";
         const line = document.querySelector<HTMLElement>("[data-trail]");
+        const end = document.getElementById("section-contact"); // Clawd walks down to its bottom
         // Decoration only: reduced motion keeps the plain line and dot.
-        if (line && !matchMedia("(prefers-reduced-motion: reduce)").matches) startTrail(line);
+        if (line && end && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          startTrail(line, end);
       </script>
     </section>
 
