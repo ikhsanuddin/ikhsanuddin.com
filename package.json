@@ -17,6 +17,10 @@
     "@tailwindcss/vite": "^4.0.0",
     "astro": "^5.0.0",
     "pixi.js": "^8.19.0",
-    "tailwindcss": "^4.0.0"
+    "tailwindcss": "^4.0.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
   }
 }
