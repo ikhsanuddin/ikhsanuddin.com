@@ -155,8 +155,11 @@ const glyphMaterial = new ShaderMaterial({
       float near = uMouseOn * smoothstep(170.0, 0.0, dist) * (1.0 - t);
       pos += d / max(dist, 1.0) * near * near * 38.0;
 
-      vec2 inMask = step(uMask.xy, home) * step(home, uMask.zw);
-      float alpha = mix(0.2, 0.05, inMask.x * inMask.y) + near * 0.7;
+      // Behind the headline column the field thins to about one glyph in five
+      // and fades, with a soft edge; the open side and the cursor stay lively.
+      vec2 outside = max(max(uMask.xy - home, home - uMask.zw), 0.0);
+      float inText = 1.0 - smoothstep(0.0, 90.0, length(outside));
+      float alpha = mix(0.2, 0.06 * step(aSeed, 0.22), inText) + near * mix(0.7, 0.3, inText);
       vec3 color = mix(mix(uInk, uPale, uDark), uBlue, near);
       float glyph = aGlyph.x;
       float size = uFieldSize;
@@ -663,10 +666,10 @@ export function startStory(root: HTMLElement): boolean {
     g.uMouse.value.copy(mouse);
     g.uMouseOn.value = mouseOn;
     g.uMask.value.set(
-      hb.left - sr.left - L.w / 2 - 24,
-      L.h / 2 - (hb.bottom - sr.top) - 24,
-      hb.right - sr.left - L.w / 2 + 24,
-      L.h / 2 - (hb.top - sr.top) + 24,
+      hb.left - sr.left - L.w / 2,
+      L.h / 2 - (hb.bottom - sr.top),
+      hb.right - sr.left - L.w / 2,
+      L.h / 2 - (hb.top - sr.top),
     );
 
     const b = bgMaterial.uniforms;
